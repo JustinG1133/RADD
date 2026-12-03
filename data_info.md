@@ -52,9 +52,32 @@ These snippets are for exploring a dataset. RADD itself downloads pixels with
 `ee.data.computePixels` on each dataset's own grid (see
 [Processing rules](spec_design.md#processing-rules)).
 
-## Needed
+Needed
+------
 
-### [MODIS Terra Surface Reflectance](https://developers.google.com/earth-engine/datasets/catalog/MODIS_061_MOD09GA)
+### [MODIS Aqua Surface Reflectance](https://developers.google.com/earth-engine/datasets/catalog/MODIS_061_MYD09GA)
+
+`MODIS/061/MYD09GA`: daily surface reflectance from the MODIS on **Aqua**.
+Record from 2002-07-04, updated daily (newest image 2026-12-01 when checked
+on 2026-12-03). Same bands, QA bits and 500 m sinusoidal grid (`SR-ORG:6974`)
+as Terra's `MOD09GA` (checked in GEE).
+
+> **Why Aqua:** RADD used Terra's `MOD09GA` until NASA's Terra satellite
+> stopped collecting science data on 2026-12-01; it will be powered off in
+> January 2027
+> ([NASA, "NASA's Terra Mission to End", 2026-11-17](https://science.nasa.gov/blogs/science-news/2026/11/17/nasas-terra-mission-to-end/)).
+> The last MOD09GA image in GEE is 2026-11-30.
+>
+> * Aqua passes about 1:30 PM local time (Terra about 10:30 AM), and has
+>   drifted later since its last orbit maneuver in December 2021.
+> * NASA's 2026 Senior Review recommended Aqua continue into FY27 (to
+>   September 2027), but Aqua is also far past its design life and in free
+>   drift ([NASA Aqua mission page](https://science.nasa.gov/mission/aqua/)).
+> * **VIIRS is the likely next switch.** VIIRS surface reflectance
+>   (`NASA/VIIRS/002/VNP09GA`, Suomi NPP; NOAA-20 and NOAA-21 carry VIIRS too)
+>   continues the MODIS record. Its band names and QA bits differ, so the NDVI
+>   masks would be rewritten. In GEE its newest image was 2026-11-02 when
+>   checked (about a month behind).
 
 **NDVI** = $\frac{NIR - RED}{NIR + RED}$ ; RED = sur\_refl\_b01, NIR =
 sur\_refl\_b02
@@ -67,28 +90,27 @@ RADD clamps VWC at 0 and sets it to 0 for classes 15-17 (see
 
 The formula and the stem factors are from the SMAP Ancillary Data Report:
 Vegetation Water Content (Chan et al., 2013), Equation 1 and Table 1. The stem
-factor is a look-up value set only by the land cover class (MCD12Q1
-`LC_Type1`):
+factor is a look-up value set only by the land cover class (MCD12Q1 `LC_Type1`):
 
-| IGBP class | Land cover                         | Stem factor |
-| ---------- | ---------------------------------- | ----------- |
-| 1          | Evergreen needleleaf forest        | 15.96       |
-| 2          | Evergreen broadleaf forest         | 19.15       |
-| 3          | Deciduous needleleaf forest        | 7.98        |
-| 4          | Deciduous broadleaf forest         | 12.77       |
-| 5          | Mixed forest                       | 12.77       |
-| 6          | Closed shrublands                  | 3.00        |
-| 7          | Open shrublands                    | 1.50        |
-| 8          | Woody savannas                     | 4.00        |
-| 9          | Savannas                           | 3.00        |
-| 10         | Grasslands                         | 1.50        |
-| 11         | Permanent wetlands                 | 4.00        |
-| 12         | Croplands                          | 3.50        |
-| 13         | Urban and built-up                 | 6.49        |
-| 14         | Cropland / natural vegetation mosaic | 3.25      |
-| 15         | Snow and ice                       | 0.00        |
-| 16         | Barren or sparsely vegetated       | 0.00        |
-| 17         | Water bodies (not in Table 1)      | 0.00        |
+| IGBP class | Land cover                           | Stem factor |
+| ---------- | ------------------------------------ | ----------- |
+| 1          | Evergreen needleleaf forest          | 15.96       |
+| 2          | Evergreen broadleaf forest           | 19.15       |
+| 3          | Deciduous needleleaf forest          | 7.98        |
+| 4          | Deciduous broadleaf forest           | 12.77       |
+| 5          | Mixed forest                         | 12.77       |
+| 6          | Closed shrublands                    | 3.00        |
+| 7          | Open shrublands                      | 1.50        |
+| 8          | Woody savannas                       | 4.00        |
+| 9          | Savannas                             | 3.00        |
+| 10         | Grasslands                           | 1.50        |
+| 11         | Permanent wetlands                   | 4.00        |
+| 12         | Croplands                            | 3.50        |
+| 13         | Urban and built-up                   | 6.49        |
+| 14         | Cropland / natural vegetation mosaic | 3.25        |
+| 15         | Snow and ice                         | 0.00        |
+| 16         | Barren or sparsely vegetated         | 0.00        |
+| 17         | Water bodies (not in Table 1)        | 0.00        |
 
 The same report suggests a global NDVI\_min of 0.1. RADD uses that, with the
 current day's NDVI as NDVI\_max, as the fallback when a pixel has too few valid
@@ -106,9 +128,9 @@ days (see [NDVI and VWC](spec_design.md#ndvi-and-vwc)).
 Annual product: one image per year from 2001, dated Jan 1. Published a year or
 more late, so recent dates use the latest available year (see
 [Land Cover Year](spec_design.md#land-cover-year)). Raw files are cached. Its
-500 m grid is the same as MOD09GA's, so each MOD09GA pixel has one class.
-`LC_Type1` also sets the stem factor (above) and the surface roughness
-(`roughness_table`, see [Surface Roughness](spec_design.md#surface-roughness)).
+500 m grid is the same as MYD09GA's, so each MYD09GA pixel has one class.
+`LC_Type1` also sets the stem factor (above). RADD does not supply surface
+roughness (see [Surface Roughness](spec_design.md#surface-roughness)).
 
 | Band name | Pixel Size | Min-Max Value | Description                                                                                                           |
 | --------- | ---------- | ------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -117,36 +139,61 @@ more late, so recent dates use the latest available year (see
 
 ### [ERA5 Hourly Climate Reanalysis](https://developers.google.com/earth-engine/datasets/catalog/ECMWF_ERA5_HOURLY)
 
-Each `total_precipitation` value is the accumulation over the hour ending at
-the image's time stamp ("accumulated over the 1 hour ending at the validity
-date and time", GEE catalog). `dewpoint_temperature_2m` is only needed for
-`dew_flag`, which is not downloaded until `dew_threshold_k` is set.
+Each `total_precipitation` value is the accumulation over the hour ending at the
+image's time stamp ("accumulated over the 1 hour ending at the validity date and
+time", GEE catalog). The values are metres of water per hour, so 1 mm/h (the
+lower `precip_flag` threshold) is 0.001.
 
-| Band name                   | Pixel Size | Min-Max Value | Description                                                                                                                                                                                                                                                                           |
-| --------------------------- | ---------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| temperature\_2m             | 27830m     | N/A (K)       | Temperature of Air 2m above the surface of land, sea or inland water.                                                                                                                                                                                                                 |
-| dewpoint\_temperature\_2m   | 27830m     | N/A (K)       | The temperature to which the air, at 2 metres above the surface of the Earth, would have to be cooled for saturation to occur. It is a measure of the humidity of the air. Combined with temperature, it can be used to calculate the relative humidity                               |
-| total\_precipitation        | 27830m     | N/A (m)       | Accumulated liquid and frozen water (rain and snow) reaching the surface, from both large-scale and convective precipitation. Used instead of large\_scale\_precipitation, which leaves out convective rain.                                                                          |
-| soil\_temperature\_level\_1 | 27830m     | N/A (K)       | The temperature of the soil at level 1 (in the middle of layer 1). The ECMWF Integrated Forecasting System (IFS) has a four-layer representation of soil, where the surface is at 0cm: Layer 1: 0 - 7cm                                                                               |
+| Band name                   | Pixel Size | Min-Max Value | Description                                                                                                                                                                                                                                             |
+| --------------------------- | ---------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| temperature\_2m             | 27830m     | N/A (K)       | Temperature of Air 2m above the surface of land, sea or inland water.                                                                                                                                                                                   |
+| total\_precipitation        | 27830m     | N/A (m)       | Accumulated liquid and frozen water (rain and snow) reaching the surface, from both large-scale and convective precipitation. Used instead of large\_scale\_precipitation, which leaves out convective rain.                                            |
+| soil\_temperature\_level\_1 | 27830m     | N/A (K)       | The temperature of the soil at level 1 (in the middle of layer 1). The ECMWF Integrated Forecasting System (IFS) has a four-layer representation of soil, where the surface is at 0cm: Layer 1: 0 - 7cm                                                 |
+| volumetric\_soil\_water\_layer\_1 | 27830m | N/A (m3 m-3) | Volume of water in soil layer 1 (0 - 7cm). Stored as `soil_moisture_l1` (see [ERA5 variables](spec_design.md#era5-variables)). |
 
 ### [SMAP Surface and Root Zone Soil Moisture](https://developers.google.com/earth-engine/datasets/catalog/NASA_SMAP_SPL4SMGP_008)
 
 3-hourly steps. In GEE the native grid is geographic (EPSG:4326, about 0.095
 degrees).
 
-| Band name    | Pixel Size | Min-Max Value | Description                                    |
-| ------------ | ---------- | ------------- | ---------------------------------------------- |
-| sm\_surface  | 11km       | 0 to 0.9      | Top layer soil moisture (0-5 cm)               |
-| sm\_rootzone | 11km       | 0 to 0.9      | Root zone soil moisture (0 - 100 cm)           |
+| Band name    | Pixel Size | Min-Max Value | Description                                        |
+| ------------ | ---------- | ------------- | -------------------------------------------------- |
+| sm\_surface  | 11km       | 0 to 0.9      | Top layer soil moisture (0-5 cm)                   |
+| sm\_rootzone | 11km       | 0 to 0.9      | Root zone soil moisture (0 - 100 cm)               |
 | sm\_profile  | 11km       | 0 to 0.9      | Total profile soil moisture (0cm to bedrock depth) |
+
+### [SMAP Enhanced L3 Radiometer Soil Moisture](https://developers.google.com/earth-engine/datasets/catalog/NASA_SMAP_SPL3SMP_E_006)
+
+`NASA/SMAP/SPL3SMP_E/006`: SMAP Enhanced L3 Radiometer Global Daily 9 km
+soil moisture, used only for its vegetation water content (VWC), as a
+cross-check for RADD's VWC (see [SMAP VWC](spec_design.md#smap-vwc)).
+
+* One image per UTC day, stamped 00:00 (e.g., `20230701`), from 2015-03-31.
+* In GEE every band is on a geographic grid (EPSG:4326, 0.08°, about 9 km).
+  NSIDC distributes it on the 9 km EASE-Grid 2.0.
+* Each image holds two passes: AM (6 AM local, descending) and PM (6 PM local,
+  ascending). Each pass leaves gaps between swaths, so a given place is seen
+  by each pass about every 2 to 3 days. Where a pass did not see a place, its
+  bands are masked.
+* SMAP computes VWC from MODIS NDVI and a stem factor per land cover class
+  (Chan et al. 2013), the same method RADD uses with this year's NDVI.
+* About 3 days behind real time in GEE (checked 2026-12-03).
+
+| Band name                      | Pixel Size | Min-Max Value  | Description                                         |
+| ------------------------------ | ---------- | -------------- | --------------------------------------------------- |
+| vegetation\_water\_content\_am | 9km        | N/A (kg/m²)  | Vegetation water content used by the AM retrieval |
+| vegetation\_water\_content\_pm | 9km        | N/A (kg/m²)  | Vegetation water content used by the PM retrieval |
+
+The other bands (soil moisture, brightness temperatures and quality flags,
+for each pass) are not requested.
 
 ### [USGS 3DEP 10 m Digital Elevation Model](https://developers.google.com/earth-engine/datasets/catalog/USGS_3DEP_10m_collection)
 
 `USGS/3DEP/10m_collection` (1/3 arc-second, EPSG:4269). It replaces the
-deprecated single-image asset `USGS/3DEP/10m`. The collection is tiled, so
-RADD mosaics the tiles that touch the AOI on the first tile's grid. It covers
-CONUS, Hawaii and the U.S. territories; outside that, or where it has gaps,
-RADD uses SRTM (see [Terrain](spec_design.md#terrain)).
+deprecated single-image asset `USGS/3DEP/10m`. The collection is tiled, so RADD
+mosaics the tiles that touch the AOI on the first tile's grid. It covers CONUS,
+Hawaii and the U.S. territories; outside that, or where it has gaps, RADD uses
+SRTM (see [Terrain](spec_design.md#terrain)).
 
 | Band name | Pixel Size | Min-Max Value | Description |
 | --------- | ---------- | ------------- | ----------- |
@@ -164,22 +211,45 @@ Fallback DEM, used when 3DEP 10 m does not cover the whole AOI.
 
 `OpenLandMap/SOL/SOL_CLAY-WFRACTION_USDA-3A1A1A_M/v02`. Static, global, about
 250 m (EPSG:4326). Clay fraction for the Mironov dielectric model (see
-[Soil Texture](spec_design.md#soil-texture)). Each band is one depth; RADD
-requests `b0` (surface) by default. Raw files are cached. Check the band names
-and units in the GEE catalog before pinning.
+[Soil Texture](spec_design.md#soil-texture)). Each band is one depth (`b0`,
+`b10`, `b30`, `b60`, `b100`, `b200`, stored as integers 0-255); RADD requests
+`b0` (surface) by default. Raw files are cached.
 
-| Band name | Pixel Size | Min-Max Value | Description                       |
-| --------- | ---------- | ------------- | --------------------------------- |
+| Band name | Pixel Size | Min-Max Value | Description                         |
+| --------- | ---------- | ------------- | ----------------------------------- |
 | b0        | 250m       | 0 - 100 (%)   | Clay content (mass fraction), 0 cm  |
 | b10       | 250m       | 0 - 100 (%)   | Clay content (mass fraction), 10 cm |
 
-## Optional
+### [ESA WorldCover](https://developers.google.com/earth-engine/datasets/catalog/ESA_WorldCover_v200)
+
+`ESA/WorldCover/v200`. Static, global, 10 m (EPSG:4326, 1/12000 degree), one
+map for 2021 made from Sentinel-1 and Sentinel-2. `ESA/WorldCover/v100` is
+the 2020 map, the one NISAR uses for its land cover and urban flag (NISAR L3
+Soil Moisture ATBD, JPL D-107679, section 6.2). ESA puts the global accuracy
+of v100 at 74.4%. Stored as `worldcover` (see
+[Land Cover (WorldCover)](spec_design.md#land-cover-worldcover)). Raw files are
+cached. At the Starkville center the 2020 map says grassland (30) and the 2021
+map built-up (50).
+
+| Band name | Pixel Size | Min-Max Value | Description |
+| --------- | ---------- | ------------- | ----------- |
+| Map       | 10m        | 10 - 100 (class) | 10 tree cover, 20 shrubland, 30 grassland, 40 cropland, 50 built-up, 60 bare / sparse vegetation, 70 snow and ice, 80 permanent water bodies, 90 herbaceous wetland, 95 mangroves, 100 moss and lichen |
+
+Optional
+--------
 
 ### [MODIS Terra Vegetation Continuous Fields](https://developers.google.com/earth-engine/datasets/catalog/MODIS_061_MOD44B#bands)
 
 Annual product, published a year or more late. Uses the same year rule as
 MCD12Q1 (see [Land Cover Year](spec_design.md#land-cover-year)). Raw files are
 cached.
+
+MOD44B is made from Terra only, so no years after 2026 are expected (Terra
+stopped collecting on 2026-12-01; see
+[MODIS Aqua Surface Reflectance](#modis-aqua-surface-reflectance)). The
+latest-year rule keeps working: later dates use the last published year and
+are marked provisional. MCD12Q1 is a combined Terra and Aqua product, so its
+future years depend on Aqua.
 
 | Band name                    | Pixel Size | Min-Max Value | Description                                                                                                                                                                                       |
 | ---------------------------- | ---------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
