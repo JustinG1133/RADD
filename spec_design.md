@@ -747,8 +747,10 @@ the tile's name, e.g. `.tile_0_1_10.npz` is the bottom-left quarter of tile
 `(0, 1)`. A quarter can be split again, up to `max_tile_splits` (3) times;
 after that RADD fails with an error. A tile that is one pixel wide and high
 is not split. If the refused request was the whole window (step 1 found it
-small enough for one request), it is split the same way, but its quarters
-are kept in memory only, not saved as tile files.
+small enough for one request), it counts as tile `(0, 0)`: the window itself
+is not saved as a tile file, but its quarters are saved and named the same
+way (e.g., `20230701.tile_0_0_01.npz`), so a failure on one quarter does not
+re-download the others.
 
 **6. Stitch.** For each band, RADD makes an empty array the size of the
 window, in the band's data type, and copies each tile's array into it at the

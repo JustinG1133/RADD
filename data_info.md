@@ -10,13 +10,13 @@ import geemap
 
 ee.Initialize(project='your-gee-project')
 
-dataset = ee.Image('USGS/SRTMGL1_003')
-elevation = dataset.select('elevation')
-slope = ee.Terrain.slope(elevation)
+dataset = ee.Image('OpenLandMap/SOL/SOL_CLAY-WFRACTION_USDA-3A1A1A_M/v02')
+clay = dataset.select('b0')        # clay content (%) at 0 cm
 
 m = geemap.Map()
-m.set_center(-112.8598, 36.2841, 10)
-m.add_layer(slope, {'min': 0, 'max': 60}, 'slope')
+m.set_center(-88.8, 33.45, 8)
+m.add_layer(clay, {'min': 0, 'max': 60, 'palette': ['ffffa0', 'c08040', '602000']},
+            'clay content, 0 cm (%)')
 ```
 
 Example python code when the dataset is stored as an **Image Collection** is:

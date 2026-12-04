@@ -432,3 +432,103 @@ def test_band_cf_attributes_reach_the_variables():
         for b in ds.bands.values():
             if b.store and b.kind == "continuous":
                 assert b.units, f"{ds.key}.{b.id} has no units"
+
+
+# ------------------------------------------------------------ input errors
+
+def test_bad_aois_json_is_an_input_error(tmp_path):
+    from radd.aoi import load_aois
+    from radd.cli import main
+    bad = tmp_path / "aois.json"
+    for text in ("{ not json", '["a list"]', '{"X": {"verts": []}}'):
+        bad.write_text(text, encoding="utf-8")
+        with pytest.raises(InputError):
+            load_aois(bad)
+        # --define-aoi reads the file too: exit 2, not a traceback
+        assert main(["--define-aoi", "Y", "1,1", "1,2", "2,2"], root=tmp_path) == 2
+
+
+def test_gee_init_network_vs_setup(monkeypatch):
+    from radd import gee
+    from radd.errors import NetworkError
+    monkeypatch.setattr(gee.time, "sleep", lambda s: None)
+
+    def failing(exc):
+        def init(**kw):
+            raise exc
+        return init
+
+    monkeypatch.setattr(gee.ee, "Initialize", failing(ConnectionError("offline")))
+    with pytest.raises(NetworkError):
+        gee.init("p")
+    try:                                     # wrapped, as the EE client does
+        raise RuntimeError("request failed") from ConnectionError("reset")
+    except RuntimeError as wrapped:
+        monkeypatch.setattr(gee.ee, "Initialize", failing(wrapped))
+    with pytest.raises(NetworkError):
+        gee.init("p")
+    monkeypatch.setattr(gee.ee, "Initialize",
+                        failing(Exception("Please run earthengine authenticate")))
+    with pytest.raises(InputError):
+        gee.init("p")
+
+
+# --------------------------------------------------------- resample / tiles
+
+def test_choose_n_with_geographic_target():
+    src, _ = _grids()                                      # 10 m, EPSG:6933
+    geo = Grid("EPSG:4326", crs_obj("EPSG:4326").to_wkt(),
+               (0.002, 0, -88.83, 0, -0.002, 33.46), 10, 10)   # ~200 m pixels
+    assert choose_n(src, geo) > 1                          # area-weighted, not nearest
+
+
+def test_split_quarters_of_a_single_request_are_saved(tmp_path, monkeypatch):
+    from radd import gee
+    from radd.errors import NetworkError
+    src, _ = _grids()
+    computed = []
+    fail_once = {"left": 1}
+
+    def fake_compute(image, grid, what):
+        if grid.shape == src.shape:
+            raise gee.SplitNeeded("User memory limit exceeded")
+        if grid.c > 0 and grid.f < 400 and fail_once["left"]:   # bottom-right quarter
+            fail_once["left"] -= 1
+            raise NetworkError("dropped")
+        computed.append((grid.c, grid.f))
+        return {"b": np.full(grid.shape, grid.c + grid.f, np.float32)}
+
+    monkeypatch.setattr(gee, "_compute", fake_compute)
+    prefix = tmp_path / "20230701.npz"
+    with pytest.raises(NetworkError):
+        gee.fetch(None, src, {"b": "float32"}, "t", 32, 3, prefix)
+    assert len(computed) == 3                                # three quarters saved
+    assert len(gee.tile_files(prefix)) == 3
+    out, tiles = gee.fetch(None, src, {"b": "float32"}, "t", 32, 3, prefix)
+    assert len(computed) == 4                                # only the failed one again
+    assert [p.name for p in tiles] == [f"20230701.tile_0_0_{q}.npz"
+                                       for q in ("00", "01", "10", "11")]
+    assert out["b"][0, 0] == 400 and out["b"][-1, -1] == 200 + 200
+
+
+# ------------------------------------------------------------------ scenes
+
+def test_read_days_returns_the_requested_days(tmp_path):
+    from radd import scene
+    from radd.model import Group, Scene
+    src, _ = _grids()
+    days = [D + dt.timedelta(days=i) for i in range(4)]
+    t2m = np.arange(4 * 40 * 40, dtype=np.float32).reshape(4, 40, 40)
+    cov = np.array([1.0, 0.5, 0.9, 0.0], np.float32)
+    coords = {"date": (scene.date_values(days), {"units": "days since 1970-01-01"})}
+    grp = Group("native/era5", src, coords,
+                [Var("t2m", ("date", "y", "x"), t2m, "continuous"),
+                 Var("aoi_coverage", ("date",), cov, "coverage")])
+    path = tmp_path / "s.nc"
+    scene.write(path, Scene({}, [[0, 0], [0, 1], [1, 1]], [grp]))
+    got, grid = scene.read_days(path, "era5", {days[1], days[3]})
+    assert set(got) == {days[1], days[3]}
+    assert np.array_equal(got[days[3]]["t2m"], t2m[3])
+    assert float(got[days[1]]["aoi_coverage"]) == pytest.approx(0.5)
+    assert grid["shape"] == (40, 40)
+    assert scene.read_days(path, "smap_l4", {days[0]}) == ({}, None)

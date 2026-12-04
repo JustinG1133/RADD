@@ -1,7 +1,8 @@
 """Download slots for each dataset and score their AOI coverage.
 
 Spec: File Specifications step 4, Raw File Cache, Image Selection and
-Coverage, Land Cover Year (latest-year rule) and Terrain (3DEP / SRTM).
+Coverage, Land Cover Year (latest-year rule) and Terrain (3DEP / Copernicus
+GLO-30).
 """
 
 from __future__ import annotations
@@ -136,11 +137,10 @@ def _meta(src: Source, **extra) -> dict:
 
 
 def _score(src: Source, label: str, valid: np.ndarray | None, arrays: dict,
-           min_cov: float, gap=None, report=True) -> Slot:
+           min_cov: float, gap=None) -> Slot:
     cov = coverage(valid, src.aoi_mask, gap)
-    s = Slot(label=label, present=valid is not None, valid=valid,
-             bands=arrays, coverage=cov, dropped=cov < min_cov)
-    return s
+    return Slot(label=label, present=valid is not None, valid=valid,
+                bands=arrays, coverage=cov, dropped=cov < min_cov)
 
 
 # ---------------------------------------------------------------- time series
@@ -194,7 +194,8 @@ def fetch_gapmask(ctx: Ctx, src: Source) -> np.ndarray:
     except gee.TooBig:
         # Too many images for one request: OR the months together locally.
         info(f"  {src.ds.key}: gap mask too large for one request; by month")
-        mask, parts = np.zeros(src.grid.shape, bool), []
+        # The failed whole-year attempt's tiles are removed with the file.
+        mask, parts = np.zeros(src.grid.shape, bool), gee.tile_files(path)
         for m in range(1, 13):
             t0 = f"{year}-{m:02d}-01"
             t1 = f"{year + (m == 12)}-{(m % 12) + 1:02d}-01"
@@ -265,8 +266,8 @@ def _download_stamps(ctx: Ctx, src: Source, stamps: list[int], path: Path) -> di
                 names[f"{b}__{i}"] = src.dtypes[b]
             names[f"valid__{i}"] = "uint8"
         img = ee.Image.cat(parts)
-        # Tiles are {day}.npz.tile_*.part, or {day}_{k}.npz.tile_*.part for
-        # the request that starts at image k (spec: File Names).
+        # Tiles are {day}.tile_{row}_{col}.npz, or {day}_{k}.tile_{row}_{col}.npz
+        # for the request that starts at image k (spec: File Names).
         prefix = path.with_name(f"{path.stem}_{k}{path.suffix}" if k else path.name)
         out, tile_parts = gee.fetch(img, src.grid, names,
                                     f"downloading {ds.key} {fmt(chunk[0])[:10]}",
@@ -284,7 +285,7 @@ def describe_annual(ctx: Ctx, ds: DatasetSpec) -> tuple[Source, list[int]]:
     ms = gee.get_info(ee.ImageCollection(ds.collection).filterBounds(ctx.aoi)
                       .aggregate_array("system:time_start"),
                       f"listing {ds.key} years")
-    years = sorted({dt.datetime.utcfromtimestamp(m / 1000).year for m in ms}
+    years = sorted({dt.datetime.fromtimestamp(m / 1000, dt.timezone.utc).year for m in ms}
                    if ms else set())
     if not years:
         raise DataNotAvailable(f"{ds.key}: {ds.collection} has no images over the AOI.")

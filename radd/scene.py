@@ -10,7 +10,6 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
-import re
 from pathlib import Path
 
 import netCDF4
@@ -189,8 +188,9 @@ def free_path(scene_dir: Path, aoi: str, start: dt.date, end: dt.date) -> Path:
 
 
 def read_days(path: Path, key: str, want: set[dt.date]):
-    """Day slices of a /native time-series group:
-    ({date: {var: array}}, grid dict, per-day year vars {name: {date: year}})."""
+    """Day slices of a /native time-series group: ({date: {var: array}},
+    grid dict), or ({}, None) if the scene has no such group. Each variable
+    is read once, whatever the number of days."""
     with netCDF4.Dataset(path) as nc:
         if "native" not in nc.groups or key not in nc["native"].groups:
             return {}, None
@@ -201,16 +201,17 @@ def read_days(path: Path, key: str, want: set[dt.date]):
         gt = [float(t) for t in sr.GeoTransform.split()]
         grid = {"geotransform": gt, "shape": (len(g.dimensions["y"]), len(g.dimensions["x"])),
                 "wkt": sr.crs_wkt}
-        out = {}
-        for i, d in enumerate(dates):
-            if d not in want:
+        picks = [(i, d) for i, d in enumerate(dates) if d in want]
+        out = {d: {} for _, d in picks}
+        if not picks:
+            return out, grid
+        for name, var in g.variables.items():
+            if "date" not in var.dimensions or name == "date":
                 continue
-            day = {}
-            for name, var in g.variables.items():
-                if "date" in var.dimensions and name != "date":
-                    ax = var.dimensions.index("date")
-                    day[name] = np.take(var[:], i, axis=ax)
-            out[d] = day
+            ax = var.dimensions.index("date")
+            data = var[:]
+            for i, d in picks:
+                out[d][name] = np.take(data, i, axis=ax)
         return out, grid
 
 

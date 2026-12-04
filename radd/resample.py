@@ -51,8 +51,9 @@ class Sampler:
 
 
 def choose_n(src: Grid, dst: Grid) -> int:
+    # Both in metres, so a geographic (degree) target_grid is compared fairly.
     s = src.pixel_size_m()
-    r = abs(dst.a)
+    r = dst.pixel_size_m()
     if s >= r:
         return 1
     return int(min(max(math.ceil(2 * r / s), 2), 64))
@@ -195,7 +196,6 @@ def _bilinear(flat: np.ndarray, s: Sampler) -> np.ndarray:
     c0, r0 = np.floor(fc).astype(int), np.floor(fr).astype(int)
     wc, wr = fc - c0, fr - r0
     near = s.gather(flat, np.nan)[..., 0]
-    out = np.zeros_like(near)
     okall = np.ones(near.shape[1:], bool)
     acc = np.zeros_like(near)
     for dr, dc, w in ((0, 0, (1 - wr) * (1 - wc)), (0, 1, (1 - wr) * wc),
@@ -206,8 +206,7 @@ def _bilinear(flat: np.ndarray, s: Sampler) -> np.ndarray:
         idx = np.where(inside, rr * src.width + cc, 0)
         vals = flat[:, idx]
         acc += vals * w
-    out = np.where(okall[None] & ~np.isnan(acc), acc, near)
-    return out
+    return np.where(okall[None] & ~np.isnan(acc), acc, near)
 
 
 def sample_nearest(src: Grid, data: np.ndarray, dst: Grid, fill) -> np.ndarray:

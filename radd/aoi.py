@@ -120,11 +120,28 @@ def check_in_crs(name: str, vertices, crs: str) -> None:
             "longitude).")
 
 
-def load_aois(path: Path) -> dict[str, list[list[float]]]:
-    path = Path(path)
+def _read_aoi_file(path: Path) -> dict:
+    """aois.json as {name: {"vertices": ...}}; an input error (exit 2) if the
+    file is not valid JSON of that shape, since it may be edited by hand."""
     if not path.exists():
         return {}
-    data = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        raise InputError(f"{path.name} is not valid JSON: {e}. Fix or delete it, "
+                         "then re-define the AOIs.\n" + define_instructions()) from e
+    if not isinstance(data, dict):
+        raise InputError(f"{path.name} must be a JSON object of "
+                         '{"NAME": {"vertices": [[lat, lon], ...]}}.')
+    for k, v in data.items():
+        if not (isinstance(v, dict) and isinstance(v.get("vertices"), list)):
+            raise InputError(f"AOI '{k}' in {path.name} has no \"vertices\" list. "
+                             "Re-define it with --define-aoi.\n" + define_instructions())
+    return data
+
+
+def load_aois(path: Path) -> dict[str, list[list[float]]]:
+    data = _read_aoi_file(Path(path))
     return {k: v["vertices"] for k, v in data.items()}
 
 
@@ -132,7 +149,7 @@ def save_aoi(path: Path, name: str, vertices: list[list[float]]) -> None:
     if not NAME_RE.fullmatch(name):
         raise InputError(f"AOI name '{name}' may only use letters, digits, _ and -.")
     path = Path(path)
-    data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    data = _read_aoi_file(path)
     data[name] = {"vertices": vertices}
     tmp = path.with_name(path.name + ".part")
     tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")

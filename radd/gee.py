@@ -40,16 +40,55 @@ class TooBig(NetworkError):
     """GEE still refused a request after max_tile_splits splits."""
 
 
+NETWORK_HINTS = ("connection", "timed out", "timeout", "name resolution",
+                 "getaddrinfo", "nodename nor servname", "max retries exceeded",
+                 "temporarily unavailable", "network is unreachable",
+                 "service unavailable", "bad gateway", "transporterror",
+                 "failed to establish", "remote end closed")
+
+
+def is_network_error(exc: BaseException) -> bool:
+    """True if `exc`, or an exception it was raised from, is a connection
+    failure rather than a setup or request problem."""
+    seen = set()
+    e = exc
+    while e is not None and id(e) not in seen:
+        seen.add(id(e))
+        if isinstance(e, (socket.timeout, TimeoutError, ConnectionError, socket.gaierror)):
+            return True
+        text = f"{type(e).__name__} {e}".lower()
+        if any(s in text for s in NETWORK_HINTS):
+            return True
+        e = e.__cause__ or e.__context__
+    return False
+
+
 def init(project: str) -> None:
+    """Connect to Earth Engine. A connection failure is retried like any
+    request and ends as a network error (exit 4); anything else is a setup
+    problem (exit 2)."""
     project = project or os.environ.get("EE_PROJECT") or None
-    try:
-        if project:
-            ee.Initialize(project=project)
-        else:
-            ee.Initialize()
-        ee.Number(1).getInfo()
-    except Exception as e:  # noqa: BLE001
-        raise InputError(f"{SETUP_HELP}\n  ({e})") from e
+    attempt = 0
+    while True:
+        try:
+            if project:
+                ee.Initialize(project=project)
+            else:
+                ee.Initialize()
+            ee.Number(1).getInfo()
+            return
+        except Exception as e:  # noqa: BLE001
+            if not is_network_error(e):
+                raise InputError(f"{SETUP_HELP}\n  ({e})") from e
+            if attempt >= len(NET_WAITS):
+                raise NetworkError(
+                    f"Network error while connecting to Earth Engine (failed 3 "
+                    f"times): {e}\nCheck the internet connection and run the "
+                    "same command again.") from e
+            print(f"  retrying connecting to Earth Engine in {NET_WAITS[attempt]} s ({e})",
+                  file=sys.stderr, flush=True)
+            time.sleep(NET_WAITS[attempt])
+            attempt += 1
 
 
 def classify(exc: Exception) -> str:
@@ -260,9 +299,11 @@ def _read_tile(part: Path, grid: Grid, nd: dict):
         return None
 
 
-def _fetch_split(image, grid: Grid, nd: dict, what, depth, max_splits, part: Path | None):
+def _fetch_split(image, grid: Grid, nd: dict, what, depth, max_splits, part: Path | None,
+                 save: bool = True):
     """Download one tile (`nd`: band name -> data type), splitting it 2 x 2
-    on a GEE size or memory error. Saved as `part` when given."""
+    on a GEE size or memory error. Saved as `part` when given and `save`;
+    split quarters are always saved when `part` is given."""
     names = list(nd)
     saved = _read_tile(part, grid, nd)
     if saved is not None:
@@ -293,7 +334,7 @@ def _fetch_split(image, grid: Grid, nd: dict, what, depth, max_splits, part: Pat
                 full[r0:r1, c0:c1] = p[n]
             out[n] = full
         return out
-    if part is not None:
+    if part is not None and save:
         part.parent.mkdir(parents=True, exist_ok=True)
         tmp = part.with_name(part.name + ".part")
         with open(tmp, "wb") as fh:
@@ -306,19 +347,28 @@ def fetch(image: ee.Image, grid: Grid, names_dtypes: dict[str, str], what: str,
           max_mb: float, max_splits: int, part_prefix: Path | None = None):
     """Download `image` on `grid`, tiling to stay under max_request_mb.
     Tiles are kept as `{prefix without .npz}.tile_{row}_{col}.npz` until the
-    caller has written its file. Returns ({band: array}, [tile files])."""
+    caller has written its file. A window small enough for one request is
+    tile (0, 0): it is not saved itself, but if GEE refuses it, its split
+    quarters are (`.tile_0_0_{r}{c}.npz`), so a failure part way through
+    does not re-download the quarters already fetched.
+    Returns ({band: array}, [tile files])."""
     bpp = sum(DTYPE_BYTES[t] for t in names_dtypes.values())
     tiles = plan_tiles(grid, bpp, int(max_mb * 1024 * 1024))
     names = list(names_dtypes)
+
+    def tile_path(i, j):
+        if part_prefix is None:
+            return None
+        return part_prefix.with_name(f"{part_prefix.stem}.tile_{i}_{j}.npz")
+
     if len(tiles) == 1:
-        out = _fetch_split(image, grid, names_dtypes, what, 0, max_splits, None)
-        return out, []
+        out = _fetch_split(image, grid, names_dtypes, what, 0, max_splits,
+                           tile_path(0, 0), save=False)
+        return out, tile_files(part_prefix)
     out = {n: np.zeros(grid.shape, dtype=t) for n, t in names_dtypes.items()}
     for (i, j, r0, r1, c0, c1) in tiles:
-        part = (part_prefix.with_name(f"{part_prefix.stem}.tile_{i}_{j}.npz")
-                if part_prefix is not None else None)
         piece = _fetch_split(image, grid.subgrid(r0, r1, c0, c1), names_dtypes,
-                             f"{what} (tile {i},{j})", 0, max_splits, part)
+                             f"{what} (tile {i},{j})", 0, max_splits, tile_path(i, j))
         for n in names:
             out[n][r0:r1, c0:c1] = piece[n]
     return out, tile_files(part_prefix)
