@@ -16,8 +16,8 @@ file per area of interest and date range.
 ## Setup
 
 ```
-mamba create -n radd -c conda-forge python=3.12 earthengine-api numpy scipy netcdf4 pyproj shapely pytest
-mamba activate radd
+conda create -n radd -c conda-forge python=3.12 earthengine-api numpy scipy netcdf4 pyproj shapely pytest
+conda activate radd
 earthengine authenticate
 ```
 
