@@ -1,0 +1,389 @@
+{
+  "scene": "Starkville 2023-07-01 to 2023-07-06",
+  "computed_utc": "2026-12-03T23:37Z",
+  "points": {
+    "center": [
+      33.4504,
+      -88.8184
+    ],
+    "north": [
+      33.4549,
+      -88.8184
+    ],
+    "south": [
+      33.4459,
+      -88.8184
+    ],
+    "east": [
+      33.4504,
+      -88.813
+    ],
+    "west": [
+      33.4504,
+      -88.8238
+    ]
+  },
+  "tolerance": {
+    "temperature_K": 0.01,
+    "precip_m": 1e-06,
+    "ndvi": 0.0001,
+    "sm": 1e-05,
+    "snow_m": 1e-06,
+    "vwc_smap": 0.0001,
+    "vwc": 0.001,
+    "elevation_m": 0.01,
+    "exact": 0
+  },
+  "era5": {
+    "2023-07-01": {
+      "temperature_2m_mean": 302.5887730916341,
+      "temperature_2m_max": 308.23455810546875,
+      "soil_temperature_level_1_mean": 301.84243392944336,
+      "soil_moisture_l1_mean": 0.3291844613850117,
+      "snow_depth_mean": 0.0,
+      "precip_sum": 0.014297186397016048,
+      "era5_provisional": 0,
+      "overpass": {
+        "12": {
+          "temperature_2m_overpass": 299.32672119140625,
+          "soil_moisture_l1_overpass": 0.3206760585308075,
+          "precip_lookback": 3.7532299757003784e-07,
+          "precip_flag": 0
+        },
+        "0": {
+          "temperature_2m_overpass": 306.07061767578125,
+          "soil_moisture_l1_overpass": 0.3157447874546051,
+          "precip_lookback": 0.0005300259217619896,
+          "precip_flag": 0
+        }
+      }
+    },
+    "2023-07-02": {
+      "temperature_2m_mean": 301.34485626220703,
+      "temperature_2m_max": 306.1959533691406,
+      "soil_temperature_level_1_mean": 300.6674270629883,
+      "soil_moisture_l1_mean": 0.44136685132980347,
+      "snow_depth_mean": 0.0,
+      "precip_sum": 0.0002838876098394394,
+      "era5_provisional": 0,
+      "overpass": {
+        "12": {
+          "temperature_2m_overpass": 298.28912353515625,
+          "soil_moisture_l1_overpass": 0.44594985246658325,
+          "precip_lookback": 0.0,
+          "precip_flag": 0
+        },
+        "0": {
+          "temperature_2m_overpass": 301.09063720703125,
+          "soil_moisture_l1_overpass": 0.4601843059062958,
+          "precip_lookback": 9.313225746154785e-10,
+          "precip_flag": 0
+        }
+      }
+    },
+    "2023-07-03": {
+      "temperature_2m_mean": 300.8391571044922,
+      "temperature_2m_max": 305.48492431640625,
+      "soil_temperature_level_1_mean": 300.88830312093097,
+      "soil_moisture_l1_mean": 0.41660861670970917,
+      "snow_depth_mean": 0.0,
+      "precip_sum": 0.0007838290184736252,
+      "era5_provisional": 0,
+      "overpass": {
+        "12": {
+          "temperature_2m_overpass": 298.021728515625,
+          "soil_moisture_l1_overpass": 0.4140598773956299,
+          "precip_lookback": 0.0,
+          "precip_flag": 0
+        },
+        "0": {
+          "temperature_2m_overpass": 303.7760314941406,
+          "soil_moisture_l1_overpass": 0.41468292474746704,
+          "precip_lookback": 5.811452865600586e-06,
+          "precip_flag": 0
+        }
+      }
+    },
+    "2023-07-04": {
+      "temperature_2m_mean": 299.45533752441406,
+      "temperature_2m_max": 303.96881103515625,
+      "soil_temperature_level_1_mean": 299.77916208902997,
+      "soil_moisture_l1_mean": 0.4037740156054497,
+      "snow_depth_mean": 0.0,
+      "precip_sum": 0.0062608541920781136,
+      "era5_provisional": 0,
+      "overpass": {
+        "12": {
+          "temperature_2m_overpass": 296.3381652832031,
+          "soil_moisture_l1_overpass": 0.39935705065727234,
+          "precip_lookback": 3.336835652589798e-05,
+          "precip_flag": 0
+        },
+        "0": {
+          "temperature_2m_overpass": 300.848388671875,
+          "soil_moisture_l1_overpass": 0.3993058502674103,
+          "precip_lookback": 7.051974534988403e-05,
+          "precip_flag": 0
+        }
+      }
+    },
+    "2023-07-05": {
+      "temperature_2m_mean": 299.6085154215495,
+      "temperature_2m_max": 305.1654052734375,
+      "soil_temperature_level_1_mean": 299.49012247721356,
+      "soil_moisture_l1_mean": 0.4406750313937664,
+      "snow_depth_mean": 0.0,
+      "precip_sum": 0.0036964360624551773,
+      "era5_provisional": 0,
+      "overpass": {
+        "12": {
+          "temperature_2m_overpass": 296.0993347167969,
+          "soil_moisture_l1_overpass": 0.44001615047454834,
+          "precip_lookback": 0.0012052282691001892,
+          "precip_flag": 1
+        },
+        "0": {
+          "temperature_2m_overpass": 299.0072021484375,
+          "soil_moisture_l1_overpass": 0.4443482458591461,
+          "precip_lookback": 5.820766091346741e-06,
+          "precip_flag": 0
+        }
+      }
+    },
+    "2023-07-06": {
+      "temperature_2m_mean": 299.4902699788411,
+      "temperature_2m_max": 303.67877197265625,
+      "soil_temperature_level_1_mean": 299.45614369710285,
+      "soil_moisture_l1_mean": 0.4437532387673855,
+      "snow_depth_mean": 0.0,
+      "precip_sum": 0.015181387308984995,
+      "era5_provisional": 0,
+      "overpass": {
+        "12": {
+          "temperature_2m_overpass": 296.6256103515625,
+          "soil_moisture_l1_overpass": 0.42691782116889954,
+          "precip_lookback": -1.862645149230957e-09,
+          "precip_flag": 0
+        },
+        "0": {
+          "temperature_2m_overpass": 303.2103271484375,
+          "soil_moisture_l1_overpass": 0.4337114989757538,
+          "precip_lookback": 0.0004696035757660866,
+          "precip_flag": 0
+        }
+      }
+    }
+  },
+  "smap_l4": {
+    "2023-07-01": {
+      "sm_surface_mean": 0.29324962198734283,
+      "overpass": {
+        "12": {
+          "sm_surface_overpass": 0.300482913851738
+        },
+        "0": {
+          "sm_surface_overpass": 0.2900365889072418
+        }
+      }
+    },
+    "2023-07-02": {
+      "sm_surface_mean": 0.28237709775567055,
+      "overpass": {
+        "12": {
+          "sm_surface_overpass": 0.2884712517261505
+        },
+        "0": {
+          "sm_surface_overpass": 0.27889086306095123
+        }
+      }
+    },
+    "2023-07-03": {
+      "sm_surface_mean": 0.3001166991889477,
+      "overpass": {
+        "12": {
+          "sm_surface_overpass": 0.29680582880973816
+        },
+        "0": {
+          "sm_surface_overpass": 0.2753077894449234
+        }
+      }
+    },
+    "2023-07-04": {
+      "sm_surface_mean": 0.3512795940041542,
+      "overpass": {
+        "12": {
+          "sm_surface_overpass": 0.3543686419725418
+        },
+        "0": {
+          "sm_surface_overpass": 0.3412332385778427
+        }
+      }
+    },
+    "2023-07-05": {
+      "sm_surface_mean": 0.3508520610630512,
+      "overpass": {
+        "12": {
+          "sm_surface_overpass": 0.3565120995044708
+        },
+        "0": {
+          "sm_surface_overpass": 0.35093003511428833
+        }
+      }
+    },
+    "2023-07-06": {
+      "sm_surface_mean": 0.3435249999165535,
+      "overpass": {
+        "12": {
+          "sm_surface_overpass": 0.3424551784992218
+        },
+        "0": {
+          "sm_surface_overpass": 0.35731688141822815
+        }
+      }
+    }
+  },
+  "smap_vwc": {
+    "2023-07-01": {
+      "am": null,
+      "pm": 7.210033416748047
+    },
+    "2023-07-02": {
+      "am": null,
+      "pm": null
+    },
+    "2023-07-03": {
+      "am": 7.21520471572876,
+      "pm": 7.21520471572876
+    },
+    "2023-07-04": {
+      "am": null,
+      "pm": null
+    },
+    "2023-07-05": {
+      "am": 7.220397472381592,
+      "pm": null
+    },
+    "2023-07-06": {
+      "am": 7.223352909088135,
+      "pm": 7.223352909088135
+    }
+  },
+  "ndvi": {
+    "center": {
+      "2023-07-01": null,
+      "2023-07-02": null,
+      "2023-07-03": null,
+      "2023-07-04": null,
+      "2023-07-05": 0.551433389544688,
+      "2023-07-06": null
+    },
+    "north": {
+      "2023-07-01": null,
+      "2023-07-02": null,
+      "2023-07-03": null,
+      "2023-07-04": null,
+      "2023-07-05": 0.548616817310326,
+      "2023-07-06": null
+    },
+    "south": {
+      "2023-07-01": null,
+      "2023-07-02": null,
+      "2023-07-03": null,
+      "2023-07-04": null,
+      "2023-07-05": 0.5598036683027642,
+      "2023-07-06": null
+    },
+    "east": {
+      "2023-07-01": null,
+      "2023-07-02": null,
+      "2023-07-03": null,
+      "2023-07-04": null,
+      "2023-07-05": 0.6222222222222222,
+      "2023-07-06": null
+    },
+    "west": {
+      "2023-07-01": null,
+      "2023-07-02": null,
+      "2023-07-03": null,
+      "2023-07-04": null,
+      "2023-07-05": 0.515724878547686,
+      "2023-07-06": null
+    }
+  },
+  "vwc": {
+    "center": {
+      "extremes": {
+        "ndvi_low": 0.28647014361300077,
+        "ndvi_high": 0.5837753510140405,
+        "ndvi_count": 129
+      },
+      "2023-07-05": {
+        "ndvi_min": 0.28647014361300077,
+        "ndvi_max": 0.5837753510140405,
+        "vwc": 3.108715185921082
+      }
+    },
+    "north": {
+      "extremes": {
+        "ndvi_low": 0.31235353197187815,
+        "ndvi_high": 0.6448521916411825,
+        "ndvi_count": 128
+      },
+      "2023-07-05": {
+        "ndvi_min": 0.31235353197187815,
+        "ndvi_max": 0.6448521916411825,
+        "vwc": 3.5376344026360718
+      }
+    },
+    "south": {
+      "extremes": {
+        "ndvi_low": 0.36857892763404576,
+        "ndvi_high": 0.6195856873822976,
+        "ndvi_count": 127
+      },
+      "2023-07-05": {
+        "ndvi_min": 0.36857892763404576,
+        "ndvi_max": 0.6195856873822976,
+        "vwc": 2.9995932292305776
+      }
+    },
+    "east": {
+      "extremes": {
+        "ndvi_low": 0.2934707903780069,
+        "ndvi_high": 0.5837224816544363,
+        "ndvi_count": 129
+      },
+      "2023-07-05": {
+        "ndvi_min": 0.2934707903780069,
+        "ndvi_max": 0.5837224816544363,
+        "vwc": 3.2069276352409033
+      }
+    },
+    "west": {
+      "extremes": {
+        "ndvi_low": 0.31167979002624674,
+        "ndvi_high": 0.5777275296777841,
+        "ndvi_count": 126
+      },
+      "2023-07-05": {
+        "ndvi_min": 0.31167979002624674,
+        "ndvi_max": 0.5777275296777841,
+        "vwc": 2.851603506297259
+      }
+    }
+  },
+  "lc": {
+    "center": 13,
+    "north": 13,
+    "south": 13,
+    "east": 13,
+    "west": 13
+  },
+  "static": {
+    "clay": 29,
+    "elevation": 101.70401763916016,
+    "worldcover": 50
+  },
+  "lc_year": 2023,
+  "ndvi_extremes_year": 2022
+}

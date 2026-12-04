@@ -8,13 +8,13 @@ dataset-specific notes are in [Data Details](data_info.md#data-details).
 
 | Dataset | GEE collection | Kind | Scene group | Used for |
 | ------- | -------------- | ---- | ----------- | -------- |
-| [MODIS Aqua Surface Reflectance](data_info.md#modis-aqua-surface-reflectance) | `MODIS/061/MYD09GA` | Daily | `/native/myd09ga` | NDVI, VWC |
+| [MODIS Aqua Surface Reflectance](data_info.md#modis-aqua-surface-reflectance) | `MODIS/061/MYD09GA` | Daily | `/native/myd09ga` | NDVI, VWC (daily NDVI and the previous year's NDVI extremes) |
 | [MODIS Land Cover Type](data_info.md#modis-land-cover-type) | `MODIS/061/MCD12Q1` | Annual | `/native/mcd12q1` | Land cover, stem factor |
-| [ERA5 Hourly Climate Reanalysis](data_info.md#era5-hourly-climate-reanalysis) | `ECMWF/ERA5/HOURLY` | Hourly | `/native/era5` | Air / soil temperature, precipitation, coarse soil moisture |
+| [ERA5 Hourly Climate Reanalysis](data_info.md#era5-hourly-climate-reanalysis) | `ECMWF/ERA5/HOURLY` | Hourly | `/native/era5` | Air / soil temperature, precipitation, snow depth, coarse soil moisture |
 | [SMAP Soil Moisture](data_info.md#smap-surface-and-root-zone-soil-moisture) | `NASA/SMAP/SPL4SMGP/008` | 3-hourly | `/native/smap_l4` | Modelled soil moisture |
 | [SMAP Enhanced L3 Soil Moisture](data_info.md#smap-enhanced-l3-radiometer-soil-moisture) | `NASA/SMAP/SPL3SMP_E/006` | Daily | `/native/smap_vwc_am`, `/native/smap_vwc_pm` | SMAP VWC, a cross-check for RADD's VWC |
 | [USGS 3DEP 10 m DEM](data_info.md#usgs-3dep-10-m-digital-elevation-model) | `USGS/3DEP/10m_collection` | Static | `/native/dem` | Elevation, slope, aspect |
-| [SRTM DEM](data_info.md#srtm-digital-elevation-model) | `USGS/SRTMGL1_003` | Static | `/native/dem` | Fallback DEM |
+| [Copernicus GLO-30 DEM](data_info.md#copernicus-glo-30-digital-elevation-model) | `COPERNICUS/DEM/GLO30_2024_1` | Static | `/native/dem` | Fallback DEM |
 | [OpenLandMap Clay Content](data_info.md#openlandmap-clay-content) | `OpenLandMap/SOL/SOL_CLAY-WFRACTION_USDA-3A1A1A_M/v02` | Static | `/native/soil` | Clay fraction (Mironov) |
 | [ESA WorldCover](data_info.md#esa-worldcover) | `ESA/WorldCover/v200` | Static | `/native/worldcover` | 10 m land cover: urban, water, snow / ice, wetland masks |
 | [MODIS Vegetation Continuous Fields](data_info.md#modis-terra-vegetation-continuous-fields) (optional) | `MODIS/061/MOD44B` | Annual | `/native/mod44b` | Tree / non-tree cover |
@@ -33,8 +33,9 @@ grid, so only the collection changed.
   and it has been drifting later since its last orbit-keeping maneuver in
   December 2021. Afternoon views have more convective cloud in summer, so
   more days may be masked and gap-filled.
-* **Record:** Aqua's record starts on 2002-07-04, so `start_date` must be at
-  least `ndvi_window_days` - 1 days later (2002-07-19 with the defaults).
+* **Record:** Aqua's record starts on 2002-07-04. VWC needs the whole
+  calendar year before each day (see [NDVI and VWC](#ndvi-and-vwc)), and 2002
+  is incomplete, so the earliest `start_date` is 2004-01-01.
 * **Aqua is also ageing:** NASA's 2026 Senior Review recommended Aqua
   continue into FY27 (to September 2027), but it is far past its six-year
   design life and has no fuel for orbit maneuvers.
@@ -60,23 +61,25 @@ for reference only.
 
 | Retrieval input | RADD variable | Units | RADD source | NISAR's source |
 |---|---|---|---|---|
-| Vegetation water content | `myd09ga/vwc` | kg m-2 | MODIS NDVI (Chan et al. 2013), that year | SMAP's MODIS NDVI-based VWC climatology, 1 km to 200 m |
+| Vegetation water content | `myd09ga/vwc` | kg m-2 | MODIS NDVI (Chan et al. 2013): that day's NDVI, the previous year's NDVI extremes | SMAP's MODIS NDVI-based VWC climatology, 1 km to 200 m |
 | Land cover class | `mcd12q1/LC_Type1`; `worldcover/worldcover` | class | MCD12Q1 (IGBP); ESA WorldCover 2021 | ESA WorldCover 2020 |
 | Stem factor (for VWC) | `mcd12q1/stem_factor` | kg m-2 | Chan et al. 2013 by IGBP class | (inside the VWC climatology) |
 | Clay fraction (dielectric model) | `soil/clay` | % | OpenLandMap / SoilGrids250m, 0 cm | SoilGrids250m (depth not stated) |
 | Soil temperature (frozen ground, < 0 °C) | `era5/soil_temperature_level_1_*` | K | ERA5, 0-7 cm | ECMWF `STL1`, 0-7 cm |
 | Air temperature | `era5/temperature_2m_*` | K | ERA5 | n/a |
+| Seasonal snow | `era5/snow_depth_*` | m (water equivalent) | ERA5 | ECMWF snow fraction |
 | Rain at the overpass | `era5/precip_lookback`, `era5/precip_flag` | m; class | ERA5, thresholds 1 / 25.4 mm/h | ECMWF rate, 1 / 25.4 mm/h |
 | Coarse soil moisture | `era5/soil_moisture_l1_*`; `smap_l4/sm_*` | m3 m-3 | ERA5 0-7 cm; SMAP L4 | ECMWF ~10 km analysis (multiscale fusion) |
 | Urban, water, snow / ice masks | `worldcover/worldcover` (classes 50, 80, 70) | class | ESA WorldCover 2021 | WorldCover classes; JRC water occurrence |
-| Elevation, slope, aspect | `dem/*` | m; degree; 1 | 3DEP 10 m / SRTM | Copernicus 30 m (for local incidence angle) |
+| Elevation, slope, aspect | `dem/*` | m; degree; 1 | 3DEP 10 m / Copernicus GLO-30 | Copernicus 30 m (for local incidence angle) |
 | VWC cross-check | `smap_vwc_am/vwc`, `smap_vwc_pm/vwc` | kg m-2 | SMAP enhanced L3 | n/a |
 | Surface roughness | none (see [Surface Roughness](#surface-roughness)) | | | Retrieved, not an input |
 
 **Not supplied:** inputs only one mission's algorithm uses are left out
 unless they are cheap and broadly useful. Not included: NISAR's crop map
 (USDA CDL, US only, picks the PMI crop model), ECMWF snow fraction (in
-ERA5-Land, not ERA5), JRC water occurrence (WorldCover class 80 covers
+ERA5-Land, not ERA5; RADD supplies ERA5 snow depth instead, see
+[ERA5 variables](#era5-variables)), JRC water occurrence (WorldCover class 80 covers
 permanent water), soil bulk density and the multi-year SMAP soil moisture
 bounds used by NISAR's time-series algorithm. Each can be added as a
 dataset in `config.toml` (see [Customization](#customization)); bulk density
@@ -104,6 +107,9 @@ A specific example would be:
     message is shown if a vertex has too many decimals or is out of range.
   * A last vertex that repeats the first is dropped.
   * Self-intersecting polygons are rejected with an error.
+  * The AOI may not span 180° or more of longitude. Edges are straight lines
+    in lat/lon, so an AOI drawn across the antimeridian (e.g., from 179° E to
+    179° W) would wrap the long way round the globe instead.
   * Vertices are stored counter-clockwise, whatever order they were given in.
   * `NAME` may use letters, digits, `_` and `-`.
   * The AOI is saved to `aois.json`. Redefining a name replaces it.
@@ -116,10 +122,18 @@ A specific example would be:
     before.
   * Both dates are included: the scene has one value per day from
     `start_date` through `end_date`.
-  * Some datasets also download a little outside these days (the NDVI window,
-    ERA5's 00:00 image of the next day, SMAP's day before). These are listed in
+  * Some datasets also download a little outside these days (the gap fill
+    days and the previous year's NDVI extremes for MYD09GA, ERA5's 00:00 image
+    of the next day, SMAP's day before). These are listed in
     [Availability Check](#availability-check).
+  * Overpass hours (`overpass_hours_utc`) belong to the UTC day too. With
+    `[12, 0]` in the central US, overpass `0` on date d is the 6 PM local
+    pass of the local day d - 1, and the 6 PM local pass of `end_date` is not
+    in the scene (it is overpass `0` of `end_date` + 1).
 * `--optional` also downloads the optional datasets.
+* Run one RADD at a time per AOI. Two runs on the same AOI share raw files,
+  tiles and `.part` files, and running them at the same time is not
+  supported.
 
 ### AOI File
 
@@ -149,8 +163,14 @@ pairs in decimal degrees (WGS 84, EPSG:4326). The shipped file is:
   circles.
 * `--define-aoi` writes the whole file to `aois.json.part` and renames it, so a
   crash never leaves a half-written file. Other AOIs in the file are kept.
-* The file may be edited by hand, but hand edits are not re-checked, so they
-  must follow the rules above.
+* The file may be edited by hand. Every run re-checks the AOI it uses against
+  the rules above (at least 3 vertices, at most 6 decimal places, in range,
+  not self-intersecting, counter-clockwise, ring not closed, less than 180° of
+  longitude) and exits with an input error (exit code 2) if one is broken.
+  Re-defining the AOI with `--define-aoi` fixes the order and the ring.
+* Every run also checks that the AOI lies inside the area of use of
+  `target_grid`'s CRS (EASE-Grid 2.0, EPSG:6933, by default: 86° S to 86°
+  N), and exits with an input error if it does not.
 * Nothing else is stored. `{geom_hash}` is computed from `vertices` on every
   run (see [File Names](#file-names)).
 
@@ -173,33 +193,47 @@ When running the script:
    in GEE.
 2. Check whether a matching scene already exists. Look at every scene in
     `ancillary/scene/{AOI}/` with the same start and end dates. A scene matches
-    if its `config` attribute and `/aoi` vertices are identical to the current
-    ones (see [Scene File](#scene-file)). `config` is compared as parsed JSON,
-    not as text. If one matches, do not download anything. Tell the user the
-    scene already exists, print its path, and exit. If the scene has
-    provisional days (see [Land Cover Year](#land-cover-year)), also print:
-    "{N} days use provisional land cover; delete the scene and re-run to
-    update." If none match, continue and build a new scene.
+    if its `config` attribute, `processing_version` and `/aoi` vertices are
+    identical to the current ones (see [Scene File](#scene-file)). `config` is
+    compared as parsed JSON, not as text. A scene without `processing_version`
+    counts as version 1. If one matches, do not download anything. Tell the
+    user the scene already exists, print its path, and exit. If the scene has
+    provisional days (land cover, see [Land Cover Year](#land-cover-year), or
+    ERA5T, see [ERA5T](#era5t-preliminary-data)), also print, for each
+    provisional variable: "{N} days use provisional data ({variable});
+    delete the scene and re-run to update." If none match, continue and build
+    a new scene.
 3. If other scenes for the same AOI overlap the requested dates and have an
-    identical `config` attribute and `/aoi` vertices, copy those days from their
-    `/native` group instead of re-downloading. Only copy days whose
-    `landcover_year` (and `vcf_year`) match what this run would use. Only the
-    remaining days (plus the NDVI window) are downloaded. `/resampled` is always
-    rebuilt from the new scene's own `/native`.
+    identical `config` attribute, `processing_version` and `/aoi` vertices,
+    copy those days from their `/native` group instead of re-downloading.
+    Only copy days whose `landcover_year` (and `vcf_year`) match what this run
+    would use. Days marked provisional in that scene's time-series group (e.g.,
+    `era5_provisional`) are not copied, so they get the newest data. Only the
+    remaining days are downloaded, plus the history they need (the gap fill
+    days and the previous year's NDVI extremes for MYD09GA). A dataset whose
+    days are all copied downloads nothing. `/resampled` is always rebuilt from
+    the new scene's own `/native`.
 4. Before downloading each dataset, check if that specific file exists. This is
     important in the event of an error and it stops mid run, that way it won't
     have to re-download something.
     * Daily and hourly raw files are stored one file per dataset per UTC day
       (path in [File Names](#file-names)).
-    * Each file records its band list and native grid. It is reused only if
-      both match the current request; otherwise it is downloaded again.
+    * Each file records the collection ID, band list, data types and native
+      grid it was downloaded with. It is reused only if all four match the
+      current request; otherwise it is downloaded again.
+    * A raw file also records the time stamps of the images it holds. Runs
+      can need different images from the same day (e.g., only 22:00 and 23:00
+      of the day before `start_date` for the ERA5 rain window). If the file is
+      missing a stamp this run needs, that day is downloaded again with every
+      stamp the file held plus the missing ones, and the file is replaced.
     * Files are downloaded to a temporary name (`.part`) and renamed when the
       download finishes, so a crash never leaves a partial file that looks
       complete.
     * Tiles (see [Tiling](#tiling)) are saved as their own files next to the
       raw file and reused on a re-run, so a failure on one tile of a large DEM
-      does not re-download the others. They are deleted once the stitched file
-      is written.
+      does not re-download the others. Each tile records its own grid, and is
+      reused only if that grid, its bands and data types match the tile the
+      current plan needs. They are deleted once the stitched file is written.
     * Static and annual datasets are checked in the
       [Raw File Cache](#raw-file-cache) first.
 
@@ -231,8 +265,8 @@ data.
 
    | Dataset | Newest image | Behind real time |
    | ------- | ------------ | ---------------- |
-   | ERA5 hourly | 2026-11-27 20:00 UTC | 6.0 days |
-   | MYD09GA | 2026-11-30 | 3.9 days |
+   | ERA5 hourly | 2026-11-27 23:00 UTC | about 6 days |
+   | MYD09GA | 2026-12-01 (daily) | about 2 days |
    | SMAP L4 | 2026-11-30 22:30 UTC | 2.9 days |
    | SMAP enhanced L3 (VWC) | 2026-11-30 (daily) | about 3 days |
 
@@ -261,7 +295,7 @@ data.
 
 | Dataset | First image needed                                                         | Last image needed                       | Why                                                                                                 |
 | ------- | -------------------------------------------------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| MYD09GA | `start_date` minus max(`ndvi_window_days` - 1, `max_gap_fill_days`) days (15 by default) | `end_date`                              | NDVI window and gap fill (see [NDVI and VWC](#ndvi-and-vwc))                                        |
+| MYD09GA | January 1 of the year before `start_date`'s year                           | `end_date`                              | The previous year's NDVI extremes, and gap fill back to `start_date` minus `max_gap_fill_days` (see [NDVI and VWC](#ndvi-and-vwc)) |
 | ERA5    | 22:00 UTC the day before `start_date`                                      | 00:00 UTC on `end_date` + 1 day         | Hourly accumulations are stamped at the end of their hour, and the 3-hour rain window before the 0 UTC overpass reaches back to 21:00 (see [ERA5 variables](#era5-variables)) |
 | SMAP L4 | the step centered at 22:30 UTC the day before `start_date`                | the last step of `end_date`             | The step nearest 0 UTC can be the previous day's (see [SMAP variables](#smap-variables))           |
 | SMAP VWC (AM and PM) | `start_date`                                                  | `end_date`                              | One image per UTC day (see [SMAP VWC](#smap-vwc))                                                    |
@@ -269,7 +303,8 @@ data.
 
 The table shows the defaults. RADD computes the range from each band's
 `aggregation` and `time_stamp` (see [Band Tables](#band-tables)), so a
-dataset added in the config is checked the same way.
+dataset added in the config is checked the same way. The MYD09GA history
+(gap fill days and the previous year) comes from the NDVI code.
 
 A day that is in GEE but below `min_aoi_coverage` passes this check. It is a
 missing day, not an unavailable one (see
@@ -287,38 +322,49 @@ final name is always whole.
 | Configuration | `config.toml` | TOML (see [Configuration Keys](#configuration-keys)) | Always |
 | Scene | `ancillary/scene/{AOI}/{AOI}_{start}_{end}.nc`, then `_2`, `_3`, ... | NetCDF4 (see [Scene File](#scene-file)) | Always |
 | Daily / hourly raw file | `ancillary/raw/{AOI}_{geom_hash}/{dataset}/{day}.npz` | `.npz` (below) | Until the scene is written |
-| Tile | the raw, cache or gap mask file's path plus `.tile_{row}_{col}.part`, e.g. `.../era5/20230701.npz.tile_0_1.part` | `.npz` (see [Tiling](#tiling)) | Until that file is written |
-| Annual cache file | `ancillary/cache/{dataset}/{AOI}/{version}_{year}_{geom_hash}.npz` | `.npz` (below) | Always (see [Raw File Cache](#raw-file-cache)) |
-| Static cache file | `ancillary/cache/{dataset}/{AOI}/{version}_{geom_hash}.npz` | `.npz` (below) | Always |
-| Gap mask | `ancillary/cache/{dataset}/{AOI}/{version}_gapmask_{coverage_reference_year}_{geom_hash}.npz` | `.npz` (below) | Always |
+| Tile | the raw, cache or gap mask file's path without `.npz`, plus `.tile_{row}_{col}.npz`, e.g. `.../era5/20230701.tile_0_1.npz` | `.npz` (see [Tiling](#tiling)) | Until that file is written |
+| Annual cache file | `ancillary/cache/{dataset}/{AOI}/{version}_{year}_{geom_hash}_{req_hash}.npz` | `.npz` (below) | Always (see [Raw File Cache](#raw-file-cache)) |
+| NDVI extremes | `ancillary/cache/myd09ga/{AOI}/{version}_ndviext_{year}_{geom_hash}_{req_hash}.npz` | `.npz` (below) | Always |
+| Static cache file | `ancillary/cache/{dataset}/{AOI}/{version}_{geom_hash}_{req_hash}.npz` | `.npz` (below) | Always |
+| Gap mask | `ancillary/cache/{dataset}/{AOI}/{version}_gapmask_{coverage_reference_year}_{geom_hash}_{req_hash}.npz` | `.npz` (below) | Always |
 
 Tokens:
 
 * `{AOI}`: the AOI name from `aois.json`.
 * `{start}`, `{end}`, `{day}`: dates as `YYYYMMDD` (UTC days).
 * `{dataset}`: the dataset's key in `config.toml` (`myd09ga`, `era5`,
-  `smap_l4`, `smap_vwc_am`, `smap_vwc_pm`, `mcd12q1`, `mod44b`, `soil`). DEM
-  files use the collection instead, lower-cased with `/` replaced by `_` and
-  `dem_` in front
-  (`dem_usgs_3dep_10m_collection`, `dem_usgs_srtmgl1_003`), so changing the
-  DEM source never reuses the old file.
+  `smap_l4`, `smap_vwc_am`, `smap_vwc_pm`, `mcd12q1`, `mod44b`, `soil`,
+  `worldcover`). DEM files use the collection instead, lower-cased with `/`
+  replaced by `_` and `dem_` in front (`dem_usgs_3dep_10m_collection`,
+  `dem_copernicus_dem_glo30_2024_1`), so changing the DEM source never reuses
+  the old file.
 * `{version}`: the pinned collection version from the collection ID (`061`,
-  `008`, `006`, `v02`, `003`), or `na` for collections without one (ERA5,
-  3DEP).
+  `008`, `006`, `v02`, `v200`), or `na` for collections without one (ERA5,
+  3DEP, and Copernicus GLO-30, whose `2024_1` release is in the DEM folder
+  name).
 * `{geom_hash}`: the first 12 hex digits of the SHA-256 of the AOI's
   vertices, written as JSON text exactly as `json.dumps` writes a list of
   `[lat, lon]` pairs rounded to 6 decimals, in stored (counter-clockwise)
   order. For `Starkville`: `json.dumps([[33.441356, -88.829166], ...])`.
   Redefining an AOI changes the hash, so old raw and cache files are never
   reused for the new shape.
+* `{req_hash}`: the first 8 hex digits of the SHA-256 of the request the file
+  was downloaded with: `json.dumps` (sorted keys) of `{"bands": [...],
+  "dtypes": {...}, "grid": {"crs", "transform", "width", "height"}}` for the
+  file's band list, data types and native window (NDVI extremes also add
+  `"percentiles"` and `"percentile_method"`, since they change the contents).
+  The native window covers
+  the `target_grid` footprint (see [Processing rules](#processing-rules)), so
+  changing `target_grid` or a band list gives new cache file names, and a
+  cache file is never overwritten.
 * `{row}`, `{col}`: the tile's position, counted from 0 at the top left. A
   tile that is split again after a GEE error adds one `_{r}{c}` (each 0 or 1)
-  per split, e.g. `20230701.npz.tile_0_1_10.part` (see [Tiling](#tiling)).
+  per split, e.g. `20230701.tile_0_1_10.npz` (see [Tiling](#tiling)).
 * A day's images are requested from GEE at most 100 bands at a time (each
   image's bands plus its validity mask). When a day needs more than one
   request (ERA5's 25 images, for example), the tiles of the request that
-  starts at image `k` are named after `{day}_{k}.npz` instead, e.g.
-  `20230701_20.npz.tile_0_0.part`. The raw file itself is always `{day}.npz`.
+  starts at image `k` are named after `{day}_{k}` instead, e.g.
+  `20230701_20.tile_0_0.npz`. The raw file itself is always `{day}.npz`.
 
 **Why the AOI name is in both the folder and the file name:** the folder
 groups an AOI's scenes so run order steps 2 and 3 only open that AOI's files.
@@ -330,15 +376,20 @@ says which AOI it is. The AOI name is also stored inside the scene
 `np.savez_compressed`). Each holds one array per band, named after the band,
 in the band's request data type, plus a `__meta__` entry: a JSON string with
 the collection ID, the band list, each band's data type and the native grid
-(CRS, WKT, affine transform, width, height). A file is reused only if its band
-list, data types and grid match the current request.
+(CRS, WKT, affine transform, width, height). A file is reused only if its
+collection, band list, data types and grid match the current request.
 
-* **Daily / hourly raw files** hold every image the request needs from that
-  UTC day. Each band is a 3-D array (image, y, x), and `valid` (uint8) marks
-  where the source image has data. `__meta__` also lists the image time stamps
-  (`stamps`, minutes since 1970-01-01 UTC) in the order of the first axis.
+* **Daily / hourly raw files** hold the images of that UTC day that the
+  requests so far have needed. Each band is a 3-D array (image, y, x), and
+  `valid` (uint8) marks where the source image has data. `__meta__` also lists
+  the image time stamps (`stamps`, minutes since 1970-01-01 UTC) in the order
+  of the first axis. A raw file missing a needed stamp is downloaded again
+  (run order step 4).
 * **Annual and static cache files** hold one 2-D array (y, x) per band, plus
   `valid`. Annual files also record `year`.
+* **NDVI extremes** hold `ndvi_low`, `ndvi_high` (float32) and `ndvi_count`
+  (uint16) for one year, plus `valid` and `year` (see
+  [NDVI and VWC](#ndvi-and-vwc)).
 * **Gap masks** hold one uint8 array, `has_data`, plus `year`.
 
 ## Raw File Cache
@@ -349,14 +400,17 @@ every scene for the same AOI and year. They are kept instead of deleted.
 
 | Kind           | Datasets                           | Raw files                                                       |
 | -------------- | ---------------------------------- | --------------------------------------------------------------- |
-| Static         | SRTM, 3DEP, OpenLandMap clay       | Kept in the cache (3DEP: see [Terrain](#terrain))               |
-| Annual         | MCD12Q1, MOD44B                    | Kept in the cache                                               |
+| Static         | 3DEP, Copernicus GLO-30, OpenLandMap clay, WorldCover | Kept in the cache (3DEP: see [Terrain](#terrain))  |
+| Annual         | MCD12Q1, MOD44B, MYD09GA NDVI extremes | Kept in the cache                                           |
 | Daily / hourly | MYD09GA, ERA5 hourly, SMAP L4, SMAP VWC | Deleted after the scene is written; reused via run order step 3 |
 | Gap mask       | Every daily, hourly and annual dataset | Kept in the cache (see [Image Selection and Coverage](#image-selection-and-coverage)) |
 
 Paths and file contents are in [File Names](#file-names).
 
-* Never overwrite a cached year. A newly published year is a new file.
+* A cache file is never overwritten. A newly published year, a different
+  native window (e.g., after changing `target_grid`) or a different band list
+  is a new file, because `{year}` or `{req_hash}` in the name changes. Files
+  for an old window or band list stay until the cache is deleted.
 * Scene files still store their variables in `/native`, so each scene is
   self-contained. The cache is only where the data comes from.
 * The cache can be deleted at any time. Files are re-downloaded when needed.
@@ -393,6 +447,7 @@ Raw downloads are deleted once the scene file is written.
     /soil             clay                                     (y, x)
     /worldcover       worldcover                               (y, x)
     /era5             see ERA5 variables below
+                      era5_provisional                         (date)
     /smap_l4          see SMAP variables below
     /smap_vwc_am      vwc                                      (date, y, x)
                       aoi_coverage                             (date)
@@ -433,10 +488,20 @@ file and makes every raster layer "unavailable". The `coordinates` attributes
 and the missing `/time` group keep the scene raster-only for GDAL/QGIS
 (checked with GDAL: 0 vector layers).
 
-**Root attributes:** `radd_version`, `created_utc`, `aoi_name`, `start_date`,
-`end_date`, `day_basis = "UTC"`, `config`, `dem_source` (the DEM collection
-ID used, or `"none"` when no DEM is requested). The land cover year is
-stored per day in `/native/mcd12q1` (see [Land Cover Year](#land-cover-year)).
+**Root attributes:** `radd_version`, `processing_version`, `created_utc`,
+`aoi_name`, `start_date`, `end_date`, `day_basis = "UTC"`, `config`,
+`dem_source` (the DEM collection ID used, or `"none"` when no DEM is
+requested). The land cover year is stored per day in `/native/mcd12q1` (see
+[Land Cover Year](#land-cover-year)).
+
+`processing_version` is an integer set in RADD's code. It goes up by one
+whenever a code change would change any stored value for the same `config`
+(a bug fix, a new rule), and not for changes that leave the output alone.
+It was 2 when the NDVI extremes changed to the previous calendar year (see
+[NDVI and VWC](#ndvi-and-vwc)), and is 3 since they use GEE's exact
+percentiles; scenes written before it existed count as 1.
+Run order steps 2 and 3 compare it, so a scene built by older processing is
+never returned as "already exists" and its days are never copied.
 
 `config` is a JSON string (sorted keys) recording the configuration the scene
 was built with:
@@ -448,8 +513,9 @@ was built with:
 * each dataset's table and band tables (see [Customization](#customization))
 
 It is the record of how the scene was made, and run order step 2 compares it to
-find existing scenes. `radd_version` is stored but is not compared. To view it,
-use `ncdump -h {file}` or `xr.open_dataset(file).attrs["config"]`.
+find existing scenes. `radd_version` is stored but is not compared
+(`processing_version` is). To view it, use `ncdump -h {file}` or
+`xr.open_dataset(file).attrs["config"]`.
 
 `/resampled` also stores the `target_grid` definition (crs, resolution, origin)
 and the resampling method used for each variable as attributes.
@@ -463,12 +529,12 @@ variable is stored as follows.
 
 | Kind | Variables | Stored as | `_FillValue` (missing data) |
 | ---- | --------- | --------- | --------------------------- |
-| continuous | values such as `ndvi`, `vwc`, temperatures, soil moisture, `elevation`, `clay` | float32 | NaN |
+| continuous | values such as `ndvi`, `vwc`, temperatures, soil moisture, snow depth, `elevation`, `clay` | float32 | NaN |
 | fraction | `lc_fraction`; flags after coarsening (fraction of the pixel flagged) | float32 | NaN |
 | coverage | `aoi_coverage` | float32 | NaN |
-| categorical | `LC_Type1`, `precip_flag` | uint8 | 255 |
+| categorical | `LC_Type1`, `worldcover`, `precip_flag` | uint8 | 255 |
 | flag | `gapfill_flag`, `fallback_flag` (0 / 1) | uint8 | 255 |
-| bool | `landcover_provisional`, `vcf_provisional` (0 / 1) | uint8 | none (never missing) |
+| bool | `landcover_provisional`, `vcf_provisional`, `era5_provisional` (0 / 1) | uint8 | none (never missing) |
 | year | `landcover_year`, `vcf_year_used` | int16 | -1 |
 | bitmask | none stored today (`state_1km` and `QC_500m` are inputs only) | the band's own GEE integer type | none |
 
@@ -492,8 +558,9 @@ sees missing pixels as NaN.
 | -------- | ---- | ---------- |
 | `x`, `y` | float64, pixel centers | `standard_name` `projection_x_coordinate` / `projection_y_coordinate` and `units = "m"` on projected grids; `longitude` / `latitude` and `degrees_east` / `degrees_north` on geographic grids |
 | `date` | int32 | `standard_name = "time"`, `units = "days since 1970-01-01"`, `calendar = "standard"`; each value is one UTC day |
-| `overpass` | int16 | `units = "hour (UTC)"` |
+| `overpass` | int16 | `units = "hour"`, `long_name = "overpass hour (UTC)"`: the hour of the UTC day |
 | `lc_year`, `vcf_year` | int16 | `long_name = "year"` |
+| `igbp_class` (`/resampled/mcd12q1` only) | int16, 1 to 17 | `long_name = "IGBP class (LC_Type1)"` |
 | `spatial_ref` | int32 scalar | `crs_wkt`, `spatial_ref` (WKT) and `GeoTransform` (see [Layout](#layout)) |
 
 **Variable attributes:**
@@ -503,8 +570,9 @@ sees missing pixels as NaN.
   band table's `units`, `long_name` and `standard_name` keys (see
   [Band Tables](#band-tables)); derived variables get them from RADD.
 * `source_band`: the GEE band a variable came from.
-* `cell_methods` for daily statistics (e.g., `"date: mean"`,
-  `"date: point (nearest slot)"` for `_overpass` values).
+* `cell_methods` for daily statistics (e.g., `"date: mean"`, and
+  `"date: point (nearest slot; mean of the two nearest when equally close)"`
+  for `_overpass` values, see [SMAP variables](#smap-variables)).
 * `grid_mapping = "spatial_ref"` and `coordinates` on every map (see
   [Layout](#layout)).
 * `flag_values` / `flag_meanings` on `precip_flag`.
@@ -525,6 +593,8 @@ sees missing pixels as NaN.
 | | `precip_sum`, `precip_lookback` | m (water equivalent) |
 | | `precip_flag` | class (0, 1, 2; see [ERA5 variables](#era5-variables)) |
 | | `soil_moisture_l1_*` | m3 m-3 |
+| | `snow_depth_*` | m (water equivalent) |
+| | `era5_provisional` | flag (0 / 1) |
 | `smap_l4` | `sm_surface_*`, `sm_rootzone_*`, `sm_profile_*` | m3 m-3 |
 | `smap_vwc_am`, `smap_vwc_pm` | `vwc` | kg m-2 |
 | `dem` | `elevation` | m |
@@ -568,20 +638,45 @@ one section per dataset.
   of whole native pixels and stitched back together (see [Tiling](#tiling)).
   There is no limit on AOI size or date range; large requests just use more
   tiles.
-* Resampling to a coarser grid:
-  * continuous variables: area-weighted mean
-  * aspect: mean of `aspect_sin` and `aspect_cos`
-  * categorical (`LC_Type1`): mode, plus `lc_fraction` for land
-    cover
-  * flags: fraction of the pixel flagged (0 to 1)
-  * **NaN:** NaN source pixels are left out of every rule above. If less than
-    `min_valid_fraction` (0.5) of the output pixel's area is valid, the output
-    pixel is NaN.
-* Resampling to a finer grid: `upsample_method` (`nearest` or `bilinear`) for
-  continuous variables, nearest for everything else. If any of the four
-  neighbours used by `bilinear` is NaN, that output pixel uses `nearest`.
 * `target_grid` is snapped to its global origin. The AOI bounding box is
   expanded outward to the nearest grid lines.
+* **Coarser or finer:** each `/native` group is resampled as a whole, either
+  coarser or finer. The source pixel size `s` is the square root of a native
+  pixel's area in metres (for geographic grids, at the native window's mean
+  latitude, with 111,320 m x cos(latitude) per degree of longitude and
+  110,574 m per degree of latitude). With `r` the `target_grid` resolution,
+  the group is resampled to a finer grid if `s >= r`, and to a coarser grid
+  otherwise.
+* **Sample points:** to a coarser grid, every output pixel is covered by an
+  n x n lattice of sample points at the centers of an even n x n split of the
+  pixel, with `n = ceil(2 r / s)`, at least 2 and at most 64. Each point is
+  projected into the native CRS and takes the value of the native pixel it
+  falls in. A native pixel's weight is therefore the share of the output
+  pixel it covers (area-weighted, to within 1 / n of a pixel width). To a
+  finer grid, n = 1: the one point is the output pixel's center.
+* Resampling to a coarser grid (over the n x n points):
+  * continuous variables: area-weighted mean (the mean of the points' values)
+  * aspect: mean of `aspect_sin` and `aspect_cos`
+  * categorical (`LC_Type1`, `worldcover`): mode. When two classes have the
+    same count, the lower class wins. `LC_Type1` also gets `lc_fraction`, the
+    fraction of points in each IGBP class 1 to 17.
+  * flags: fraction of the pixel flagged (0 to 1)
+  * **NaN:** NaN (or fill value 255) points are left out of every rule above.
+    If less than `min_valid_fraction` (0.5) of the points are valid, the
+    output pixel is NaN (255 for categorical).
+* Resampling to a finer grid: `upsample_method` (`nearest` or `bilinear`) for
+  continuous variables, nearest (the native pixel under the output pixel's
+  center) for everything else. `bilinear` interpolates between the four
+  native pixel centers around the output pixel's center, in the native CRS.
+  If any of those four is NaN or outside the native window, that output
+  pixel uses `nearest`.
+* **Memory:** RADD holds each dataset's `/native` arrays in memory while it
+  computes them (for example, a 100 km x 100 km AOI at 3DEP's 10 m is about
+  10,000 x 10,000 pixels, 400 MB per float32 map). Resampling works in blocks
+  of `target_grid` rows, and in groups of maps (dates, overpass hours, years)
+  within a block, sized so that no more than 2^24 sample points (about
+  64 MB of float32) are held at once. The output is the same as resampling in
+  one piece.
 
 ### Tiling
 
@@ -631,20 +726,24 @@ edges without gaps or overlap.
 **4. Save each tile.** Each tile is written as soon as it arrives, so a
 failure part way through does not re-download the tiles already fetched.
 
-* Name: the target file's name plus `.tile_{row}_{col}.part` (see
-  [File Names](#file-names)).
+* Name: the target file's name without `.npz`, plus `.tile_{row}_{col}.npz`
+  (see [File Names](#file-names)).
 * Format: an uncompressed NumPy `.npz`, one 2-D array per requested band
-  (named as in the request), in the band's request data type. Tiles carry no
-  grid metadata; their place in the window comes from the name and the plan.
-* Written to `{name}.tmp` first and renamed, so a tile file is always whole.
-* On a re-run, a tile file that exists is read instead of downloaded.
+  (named as in the request), in the band's request data type, plus a
+  `__meta__` JSON entry with the band names, data types and the tile's own
+  grid (CRS, affine transform, width, height).
+* Written to `{name}.part` first and renamed, so a tile file is always whole.
+* On a re-run, a tile file that exists is read instead of downloaded, but
+  only if its `__meta__` matches the tile the current plan needs. A tile left
+  by a run with another native window or plan (e.g., `target_grid` or
+  `max_request_mb` changed after a crash) is downloaded again and replaced.
 
 **5. Split again on a GEE error.** If GEE still refuses a tile ("User memory
 limit exceeded" or payload too large, see [Error Handling](#error-handling)),
 that tile alone is cut into 2 x 2 at its middle row and column
 (`floor(height / 2)`, `floor(width / 2)`), and each quarter is downloaded as
 in steps 3 and 4. Quarters are named by adding `_{r}{c}` (each 0 or 1) to
-the tile's name, e.g. `.tile_0_1_10.part` is the bottom-left quarter of tile
+the tile's name, e.g. `.tile_0_1_10.npz` is the bottom-left quarter of tile
 `(0, 1)`. A quarter can be split again, up to `max_tile_splits` (3) times;
 after that RADD fails with an error. A tile that is one pixel wide and high
 is not split. If the refused request was the whole window (step 1 found it
@@ -688,7 +787,9 @@ that covers only a sliver of the AOI. RADD never picks an image that way.
   is land-only). They are not counted, so a coastal AOI is not penalised.
   * A pixel is a permanent gap if no image in `coverage_reference_year`
     (2020) has data there. This is a fixed reference, not the requested run, so
-    a day's `aoi_coverage` is the same in every scene that contains it.
+    a day's `aoi_coverage` is the same in every scene that contains it. A
+    dataset can set its own `coverage_reference_year` in its table (see
+    [Band Tables](#band-tables)), e.g. one whose record starts after 2020.
   * The gap mask is computed once per dataset and AOI on the native grid
     (`collection.filterDate(year).filterBounds(aoi)`, a pixel has data if any
     image has data there) and kept in the [Raw File Cache](#raw-file-cache).
@@ -735,26 +836,57 @@ that covers only a sliver of the AOI. RADD never picks an image that way.
   * either reflectance is negative, or their sum is not positive
 * Gap fill: hold the last valid NDVI for up to `max_gap_fill_days` (8). Longer
   gaps stay NaN. Filled pixels are marked in `gapfill_flag`.
-* `ndvi_max` / `ndvi_min` for day d are the `ndvi_percentiles` (95th / 5th) of
-  valid, non-gap-filled NDVI in the `ndvi_window_days` (16) days ending on d.
-  The window looks backward only, so a day's VWC is identical in every scene
-  that contains it (for the same config and `landcover_year`).
-* If a pixel has fewer than `ndvi_min_valid_obs` (5) valid days in the window,
-  use `ndvi_fallback_table` (NDVI\_min = 0.1, NDVI\_max = that day's NDVI; the
-  same for every class) and mark it in `fallback_flag`. Where that day's NDVI
-  is NaN, `ndvi_min` and `ndvi_max` are NaN too.
+* **NDVI extremes:** Chan et al. (2013) define NDVI\_max and NDVI\_min as a
+  pixel's **annual** maximum and minimum NDVI. They describe how far the
+  canopy greens up over a year, so the stem term changes slowly. RADD takes
+  them from the calendar year before the day: for day d, Y is the year before
+  d's year (2022 for every day in 2023). Using a whole, finished year means a
+  day's VWC is identical in every scene that contains it (for the same config
+  and `landcover_year`).
+  * For each MYD09GA image of year Y, NDVI is computed in GEE with the same
+    masks as above (so snow is excluded, as Chan's NDVI\_min requires).
+    Pixels without data are missing. Unlike daily NDVI, a whole image is not
+    dropped for low `aoi_coverage`.
+  * Per pixel, `ndvi_low` and `ndvi_high` are the `ndvi_percentiles` (5th /
+    95th) of that year's valid NDVI values, and `ndvi_count` is how many
+    there are. Percentiles rather than the plain minimum and maximum, so that
+    one cloud or shadow the masks missed does not set the extreme. They are
+    computed in GEE with `ee.Reducer.percentile` and `maxRaw = 1000`, which
+    keeps every value (a year has at most 366) and matches numpy's
+    `np.percentile(..., method="averaged_inverted_cdf")` exactly. `maxRaw`
+    must be set: with GEE's default, a year of values is summarized by an
+    approximate histogram, and the percentiles drift by about 0.001 (found by
+    the known-values check).
+  * One image of the three bands is downloaded per year on the MYD09GA native
+    window and kept in the [Raw File Cache](#raw-file-cache) (NDVI extremes in
+    [File Names](#file-names)). A scene that crosses January 1 uses two
+    years.
+* `ndvi_max` / `ndvi_min` (date, y, x) are the values day d's VWC uses:
+  * normally `ndvi_high` and `ndvi_low` of year Y
+  * for croplands and grasslands (`LC_Type1` in `ndvi_max_current_classes`,
+    default `[10, 12]`, in that day's `landcover_year`), `ndvi_max` is that
+    day's (gap-filled) NDVI, as Chan et al. specify: "For croplands and
+    grasslands, the current NDVI is used in place of NDVI max."
+  * **Fallback:** if a pixel has fewer than `ndvi_min_valid_obs` (20) valid
+    values in year Y, use `ndvi_fallback_table`: NDVI\_min = 0.1 (the global
+    constant Chan et al. suggest) and NDVI\_max = that day's NDVI, and mark it
+    in `fallback_flag`.
+  * Where `ndvi_max` would be that day's NDVI and that day's NDVI is NaN,
+    `ndvi_max` is NaN too (and so is `ndvi_min` for a fallback pixel).
 * VWC uses the formula in
   [data\_info](data_info.md#modis-aqua-surface-reflectance) with the stem
   factor from `stem_factor_table` for that pixel's `LC_Type1` in that day's
   `landcover_year` (see [Land Cover Year](#land-cover-year)). The stem factor
   is set only by the land cover class.
-* VWC is clamped at 0: the NDVI term of the formula is negative when
-  0 < NDVI < 0.168. Pixels whose `LC_Type1` is 15 (snow and ice), 16 (barren)
-  or 17 (water) get VWC = 0.
-* MODIS download range: start date minus (`ndvi_window_days` - 1) days, through
-  the end date. A day with no MYD09GA image in GEE, or with `aoi_coverage`
-  below `min_aoi_coverage`, is left empty (NaN). Gap fill and the NDVI window
-  then treat it as a missing day (see
+* **Clamps:** the stem term is clamped at 0. It can only go negative when
+  `ndvi_max` is the current NDVI and that is below `ndvi_min` (e.g., a crop
+  field before green-up). The whole VWC is then also clamped at 0, because the
+  NDVI term is negative when 0 < NDVI < 0.168. Pixels whose `LC_Type1` is 15
+  (snow and ice), 16 (barren) or 17 (water) get VWC = 0.
+* MODIS daily download range: `start_date` minus `max_gap_fill_days` days,
+  through `end_date`, plus the whole of year Y for the extremes. A day with no
+  MYD09GA image in GEE, or with `aoi_coverage` below `min_aoi_coverage`, is
+  left empty (NaN). Gap fill then treats it as a missing day (see
   [Image Selection and Coverage](#image-selection-and-coverage)).
 
 ### Land Cover Year
@@ -847,11 +979,40 @@ empty (e.g., CYGNSS), only the daily statistics are written.
   layer (about 31 km). A coarse soil moisture that downscaling retrievals
   start from (NISAR's multiscale fusion uses ECMWF's), and a second model
   value to set beside SMAP L4.
+* `snow_depth`: `snow_depth_mean` (date, y, x) and `snow_depth_overpass`
+  (date, overpass, y, x), metres of water equivalent (ERA5's snow depth is
+  stored as the depth of water the snow would melt to). Retrievals mask
+  snow-covered ground. WorldCover class 70 marks only permanent snow and ice,
+  and the MYD09GA snow bits are used only to mask NDVI, so this is RADD's
+  seasonal snow input. It is coarse (about 28 km): a pixel shows snow if any
+  part of the ERA5 cell has it. Comes straight from the band table, with no
+  code.
 
 The ERA5 download for each day runs from 00:00 of that day through 00:00 of
 the next day (25 hourly images). The rain window also reaches back
 `rain_lookback_hours` - 1 hours before the first overpass hour: for the 0 UTC
 overpass that is the values stamped 22:00 and 23:00 of the previous UTC day.
+
+### ERA5T (preliminary data)
+
+The newest ERA5 is the preliminary ERA5T release. ECMWF replaces it with the
+final ERA5 about 2 to 3 months later, and the values can change, usually a
+little ([ECMWF ERA5T](https://www.ecmwf.int/en/forecasts/dataset/era5t-era5-initial-release-data)).
+A scene built from ERA5T would otherwise be reused forever (run order step 2)
+and copied into later scenes (step 3), so these days are marked, the same way
+as provisional land cover:
+
+* `era5_provisional` (date), in `/native/era5`: 1 for days within
+  `provisional_days` (90, set in the `era5` dataset table) of the date the
+  scene is built (the UTC date of `created_utc`), that is
+  `day > created date - provisional_days`; 0 otherwise.
+* Run order step 2 prints "{N} days use provisional data (era5_provisional);
+  delete the scene and re-run to update."
+* Run order step 3 does not copy provisional days from another scene. They
+  are downloaded again, and pick up the final ERA5 once it is out.
+* The rule is generic: any time-series dataset whose table sets
+  `provisional_days` gets a `{dataset}_provisional` (date) variable (see
+  [Band Tables](#band-tables)).
 
 ### SMAP variables
 
@@ -862,7 +1023,10 @@ overpass that is the values stamped 22:00 and 23:00 of the previous UTC day.
   the hour, it is treated as the start of the step and its center is 90 minutes
   later.
 * **Ties:** when two steps are equally close (e.g., 10:30 and 13:30 for 12 UTC),
-  `_overpass` is the mean of both.
+  `_overpass` is the mean of both. Step centers are 1.5 hours past every
+  multiple of 3 hours, so every overpass hour that is a multiple of 3 is a
+  tie. With the default `[12, 0]`, every `sm_*_overpass` value is the mean of
+  two 3-hourly means: a 6-hour mean centered on the overpass hour.
 * A step below `min_aoi_coverage` is a missing step. `_mean` with a missing
   step is NaN. If the nearest step is missing, `_overpass` is NaN. It does not
   fall back to the next-nearest step. If two steps tie and one is missing, the
@@ -896,21 +1060,33 @@ is not used to compute anything else.
 * **Resolution:** one SMAP pixel covers about 2,000 `target_grid` pixels, and a
   small AOI (Starkville is 2 km) sits inside a single SMAP pixel. The cross
   check therefore compares AOI means, not pixels.
-* **What it shows:** SMAP derives VWC from MODIS NDVI and a stem factor by land
-  cover (Chan et al. 2013, the source of `stem_factor_table`), so the two
-  should broadly agree. Large differences point to a problem in RADD's NDVI
-  masking, gap fill or land cover, or to a year that differs from SMAP's NDVI
-  inputs.
+* **What it shows:** SMAP derives VWC with the same formula (Chan et al.
+  2013, the source of `stem_factor_table`), but from a multi-year NDVI
+  climatology and its own land cover. The two can therefore differ a lot
+  (at Starkville by 55%, see
+  [VWC compared with SMAP](#vwc-compared-with-smap)), so the comparison is
+  report-only.
 
 ### Terrain
 
 * If USGS 3DEP 10 m (`USGS/3DEP/10m_collection`) covers the entire AOI
-  (`aoi_coverage` of 1, no nodata pixels), use it. Otherwise use SRTM 30 m for
-  the entire AOI. Record which one in `dem_source`. If SRTM is below
-  `min_aoi_coverage` (e.g., north of 60° N), it is still used, with a warning.
+  (`aoi_coverage` of 1, no nodata pixels), use it. Otherwise use Copernicus
+  GLO-30 (`COPERNICUS/DEM/GLO30_2024_1`, 30 m, global) for the entire AOI.
+  Record which one in `dem_source`. If GLO-30 is below `min_aoi_coverage`, it
+  is still used, with a warning.
+* **Coastal AOIs** use GLO-30: 3DEP has no data over the sea, so an AOI that
+  includes any sea fails the "entire AOI" test.
+* GLO-30's elevation band is `DEM`, not `elevation`. The `dem` dataset table
+  maps it with `fallback_bands = { elevation = "DEM" }`, so the stored
+  variable is `elevation` whichever DEM is used.
 * 3DEP is a tiled collection: the tiles that intersect the AOI are mosaicked on
   the first tile's native grid (EPSG:4269, 1/3 arc-second). If no tile
-  intersects the AOI, SRTM is used.
+  intersects the AOI, GLO-30 is used.
+* GLO-30 is tiled too (1° x 1°, EPSG:4326) and is mosaicked the same way. Its
+  pixels are 1 arc-second north-south everywhere, but wider east-west north of
+  50° (1.5" to 50-60°, 2" to 60-70°, and more further north). An AOI that
+  crosses one of those latitudes gets the tile-grid warning below, and GEE
+  resamples the tiles that differ onto the first tile's grid.
 * **The tiles share one pixel grid.** Each tile's origin sits 6 pixels
   outside its whole-degree corner, on the 1/3 arc-second lattice. Checked in
   GEE on 2026-12-03 for all 1,447 tiles: every origin is within 0.0025 pixels
@@ -926,7 +1102,9 @@ is not used to compute anything else.
   `111320 * cos(latitude)` per degree east-west and `110574` per degree
   north-south. Aspect is the downslope direction, clockwise from north, stored
   as `aspect_sin` / `aspect_cos` (NaN where the slope is 0).
-* Both DEMs are kept in the [Raw File Cache](#raw-file-cache).
+* Both DEMs are kept in the [Raw File Cache](#raw-file-cache). Earlier
+  versions fell back to SRTM (`USGS/SRTMGL1_003`), which has no data north of
+  60° N; GLO-30 is global and is the DEM NISAR uses.
 
 ### Soil Texture
 
@@ -976,9 +1154,15 @@ the band is aggregated over time and what kind of data it is.
 A new dataset whose bands are stored as they are needs no new code: its bands
 follow the [processing rules](#processing-rules) and
 [Image Selection and Coverage](#image-selection-and-coverage). Only derived
-variables need code (NDVI, VWC, `stem_factor`, slope, aspect,
-`lc_fraction`, `precip_lookback`, `precip_flag`). They read bands marked
-`store = false`.
+variables need code (NDVI, the NDVI extremes, VWC, `stem_factor`, slope,
+aspect, `lc_fraction`, `precip_lookback`, `precip_flag`). They read bands
+marked `store = false`.
+
+**Limit: slots of one day or less, a year, or static.** A config-only dataset
+must be hourly to daily (`step_hours` dividing 24), annual or static. Products
+with multi-day or monthly steps, such as 8-day or 16-day composites (MOD13A1
+NDVI, MCD43A4 reflectance, MCD15A3H LAI) or monthly means, need new code for
+their slots, availability range and gap masks.
 
 ### Band Tables
 
@@ -1014,9 +1198,12 @@ kind = "categorical"
 | `step_hours`          | Length of one slot: 1 (ERA5), 3 (SMAP), 24 (daily). Left out for annual / static |
 | `year_dim`            | Annual datasets only: name of the year dimension (`lc_year`, `vcf_year`)        |
 | `year_var`            | Annual only: per-day variable with the year each day used (default `{year_dim}_used`; `landcover_year` for MCD12Q1) |
-| `provisional_var`     | Annual only: per-day provisional flag (default `{year_dim}` without `_year`, plus `_provisional`) |
+| `provisional_var`     | Per-day provisional flag. Annual: default `{year_dim}` without `_year`, plus `_provisional`. Time series: default `{dataset}_provisional`, written only if `provisional_days` is set |
+| `provisional_days`    | Time series only: days before the build date whose data may still change (90 for ERA5, see [ERA5T](#era5t-preliminary-data)). Left out = never provisional |
+| `coverage_reference_year` | Overrides the global `coverage_reference_year` for this dataset's gap mask (see [Image Selection and Coverage](#image-selection-and-coverage)) |
 | `optional`            | `true` = downloaded only with `--optional` (default `false`)                    |
-| `fallback_collection` | `dem` only: SRTM, used as described in [Terrain](#terrain)                      |
+| `fallback_collection` | `dem` only: Copernicus GLO-30, used as described in [Terrain](#terrain)         |
+| `fallback_bands`      | `dem` only: fallback band names, keyed by the band table name (`{ elevation = "DEM" }`) |
 
 **Band keys:**
 
@@ -1064,13 +1251,16 @@ kind = "categorical"
 | `myd09ga` (24)                      | `sur_refl_b01`, `sur_refl_b02`                                         | `daily`                                      | continuous  | `store = false` (NDVI input), `time_stamp = "start"` |
 |                                     | `QC_500m`, `state_1km`                                                 | `daily`                                      | bitmask     | `store = false` (mask input), `time_stamp = "start"` |
 | `mcd12q1` (`lc_year`)               | `LC_Type1`                                                             | `annual`                                     | categorical |                                         |
-| `era5` (1)                          | `temperature_2m`, `soil_temperature_level_1`                           | `daily_mean`, `daily_min`, `daily_max`, `overpass` | continuous |                                   |
+| `era5` (1)                          | `temperature_2m`, `soil_temperature_level_1`                           | `daily_mean`, `daily_min`, `daily_max`, `overpass` | continuous | `provisional_days = 90` (dataset) |
 |                                     | `total_precipitation`                                                  | `daily_sum`                                  | continuous  | `time_stamp = "end"`, `name = "precip"` |
+|                                     | `volumetric_soil_water_layer_1`                                        | `daily_mean`, `overpass`                     | continuous  | `name = "soil_moisture_l1"`             |
+|                                     | `snow_depth`                                                           | `daily_mean`, `overpass`                     | continuous  |                                         |
 | `smap_l4` (3)                       | `sm_surface`, `sm_rootzone`, `sm_profile`                              | `daily_mean`, `overpass`                     | continuous  | `time_stamp = "instant"` (stamped at :30) |
 | `smap_vwc_am` (24)                  | `vegetation_water_content_am`                                          | `daily`                                      | continuous  | `time_stamp = "start"`, `name = "vwc"`  |
 | `smap_vwc_pm` (24)                  | `vegetation_water_content_pm`                                          | `daily`                                      | continuous  | `time_stamp = "start"`, `name = "vwc"`  |
-| `dem`                               | `elevation`                                                            | `static`                                     | continuous  | `fallback_collection = "USGS/SRTMGL1_003"` |
+| `dem`                               | `elevation`                                                            | `static`                                     | continuous  | `fallback_collection = "COPERNICUS/DEM/GLO30_2024_1"`, `fallback_bands = { elevation = "DEM" }` |
 | `soil`                              | `b0`                                                                   | `static`                                     | continuous  | `name = "clay"`                         |
+| `worldcover`                        | `Map`                                                                  | `static`                                     | categorical | `name = "worldcover"`                   |
 | `mod44b` (`vcf_year`)               | `Percent_Tree_Cover`, `Percent_NonTree_Vegetation`, `Percent_NonVegetated` | `annual`                                 | continuous  | `optional = true`                       |
 
 * The MCD12Q1 `QC` and MOD44B `Quality` bands are not requested.
@@ -1091,9 +1281,9 @@ kind = "categorical"
 | `overpass_hours_utc`    | `[12, 0]`                                           | Hours for overpass values; empty = daily stats only   |
 | `rain_lookback_hours`   | `3`                                                 | Hours of rain before each overpass for `precip_lookback` and `precip_flag` |
 | `precip_flag_mm_per_hour` | `[1.0, 25.4]`                                     | SMAP precipitation-rate thresholds (mm/h) for `precip_flag` |
-| `ndvi_window_days`      | `16`                                                | Length of the backward NDVI window                    |
-| `ndvi_percentiles`      | `[5, 95]`                                           | Percentiles used as NDVI\_min / NDVI\_max             |
-| `ndvi_min_valid_obs`    | `5`                                                 | Valid days needed before using the per-class fallback |
+| `ndvi_percentiles`      | `[5, 95]`                                           | Percentiles of the previous year's NDVI used as NDVI\_min / NDVI\_max |
+| `ndvi_min_valid_obs`    | `20`                                                | Valid NDVI days a pixel needs in the previous year before the fallback is used |
+| `ndvi_max_current_classes` | `[10, 12]`                                       | IGBP classes (grasslands, croplands) whose NDVI\_max is the current NDVI (Chan et al. 2013) |
 | `max_gap_fill_days`     | `8`                                                 | Longest NDVI gap filled by holding the last value     |
 | `min_valid_fraction`    | `0.5`                                               | Valid area an output pixel needs when resampling      |
 | `min_aoi_coverage`      | `0.9`                                               | AOI fraction a time slot must cover to be used        |
@@ -1126,7 +1316,12 @@ kind = "categorical"
   sensor's pixels. Changing `target_grid` changes `config`, so scenes built on
   another grid are never matched or reused.
 * `coverage_reference_year` must be a year that every dataset covers (2020
-  fits all current datasets).
+  fits all current datasets), unless the dataset sets its own (see
+  [Band Tables](#band-tables)).
+* `ndvi_min_valid_obs` counts valid NDVI days in the whole previous year
+  (see [NDVI and VWC](#ndvi-and-vwc)). 20 is about one clear day in 18: enough
+  for the 5th and 95th percentiles to mean something, and few enough that
+  cloudy regions keep their own extremes.
 * `min_aoi_coverage` is 0 to 1. A value above 1 is allowed only to force every
   slot to be dropped when testing (see [Acceptance Checks](#acceptance-checks)).
 * `overpass_hours_utc` is set by the user for the study area. NISAR passes at
@@ -1156,14 +1351,15 @@ for input, so it can run unattended.
 * If lat/lon provided is invalid, warn user, show the proper input format, then
   exit.
 
-If there is a download error, wait 5 seconds and then retry the source that
-failed. If it has failed 3 times warn the user with a network error message and
+If there is a download error, wait 5 seconds and then retry the request that
+failed. Each request gets 3 attempts in all (the first try and 2 retries).
+If the third attempt fails, warn the user with a network error message and
 recommend the user try to run it again. Not every GEE error is retried:
 
 | Error                                           | Handling                                         |
 | ----------------------------------------------- | ------------------------------------------------ |
-| Network / timeout                               | Retry 3 times, 5 seconds apart                   |
-| Rate limit / 429 / "Too many concurrent"        | Retry 3 times with backoff (5, 10 seconds)       |
+| Network / timeout                               | 3 attempts, 5 seconds apart                      |
+| Rate limit / 429 / "Too many concurrent"        | 3 attempts, waiting 5 then 10 seconds            |
 | "User memory limit exceeded", payload too large | Split that tile into 2 x 2 and retry (see [Tiling](#tiling)); fail after `max_tile_splits` splits |
 | Authentication / project not set                | Fail immediately with setup instructions         |
 | Collection ID or band not found                 | Fail immediately (bad config)                    |
@@ -1218,7 +1414,7 @@ seen.
   * every daily, hourly and 3-hourly slot is NaN, with a warning for each
   * MCD12Q1 and MOD44B warn that no year meets the threshold and use the year
     with the highest coverage
-  * DEM and clay are kept, with a warning
+  * DEM, clay and WorldCover are kept, with a warning
   * NDVI is NaN or gap-filled from earlier days, never a partial map
 
 ### Values match GEE
@@ -1230,13 +1426,23 @@ RADD's masks, time slots, units or grid placement shows up as a mismatch.
 
 **Script:** `tests/known_values/known_values.py`
 
-* `python tests/known_values/known_values.py reference` reads GEE and writes
-  the expected values to `tests/known_values/starkville_20230701_20230706.json`.
-  This only needs re-running if the sample points, dates or rules change; the
-  JSON is kept in the repository.
+* Two references, each for one run:
+  * `base`: the base run, 2023-07-01 to 2023-07-06. Rain on every day
+    (07-05 12:00 UTC has `precip_flag` 1), but only one clear NDVI day (07-05)
+    at the five points.
+  * `autumn`: `python RADD.py Starkville 2023-11-02 2023-11-07 --optional`,
+    a dry week: four clear NDVI days (11-02, 11-04, 11-05, 11-07) at all
+    five points, with masked days between them, so the masks and gap fill are
+    tested properly.
+* `python tests/known_values/known_values.py reference {base|autumn}` reads
+  GEE and writes the expected values to
+  `tests/known_values/starkville_{start}_{end}.json`. This only needs
+  re-running if the sample points, dates or rules change; the JSON files are
+  kept in the repository.
 * `python tests/known_values/known_values.py check SCENE.nc` compares a
-  scene with that JSON (no GEE needed). Exit code 0 = every value matches,
-  1 = a mismatch (each is printed with both values).
+  scene with the JSON for its dates (no GEE needed). Exit code 0 = every
+  value matches, 1 = a mismatch (each is printed with both values). It prints
+  how many values it compared.
 
 **Sample points** (inside the `Starkville` AOI): the center (33.4504,
 -88.8184) and four points about 500 m north, south, east and west of it, so
@@ -1246,27 +1452,45 @@ each lands in a different MODIS pixel.
 |---|---|---|---|
 | `temperature_2m_mean`, `_max` | Mean, max of the 24 hourly values 00:00 to 23:00 UTC | ERA5 pixel holding the center | 0.01 K |
 | `temperature_2m_overpass` | The 12:00 and 00:00 UTC hourly values | Same | 0.01 K |
+| `soil_temperature_level_1_mean` | Mean of the 24 hourly values | Same | 0.01 K |
+| `soil_moisture_l1_mean`, `_overpass` | Mean of the 24 hourly values; the value at each overpass hour | Same | 1e-5 m3 m-3 |
+| `snow_depth_mean` | Mean of the 24 hourly values | Same | 1e-6 m |
 | `precip_sum` | Sum of the hours stamped 01:00 to 24:00 UTC (`time_stamp = "end"`) | Same | 1e-6 m |
 | `precip_lookback`, `precip_flag` | The 3 hours ending at each overpass; flag from the wettest hour (1 and 25.4 mm/h) | Same | 1e-6 m; flag exact |
+| `era5_provisional` | 0 on every day (2023 is final ERA5) | | exact |
+| `sm_surface_mean` | Mean of the 8 SMAP L4 steps centered in the UTC day | SMAP L4 pixel holding the center | 1e-5 m3 m-3 |
+| `sm_surface_overpass` | Mean of the two steps equally close to the overpass (10:30 and 13:30 for 12 UTC; 22:30 of the day before and 01:30 for 0 UTC) | Same | 1e-5 m3 m-3 |
+| `smap_vwc_am/vwc`, `smap_vwc_pm/vwc` | The day's `vegetation_water_content_am` / `_pm`, or NaN where the pass missed | SMAP L3 pixel holding the center | 1e-4 kg m-2 |
 | `ndvi` | (b02 − b01) / (b02 + b01) on days the pixel passes the cloud, shadow, high-aerosol, snow and band-quality masks of [NDVI and VWC](#ndvi-and-vwc) | MYD09GA pixel holding each point | 1e-4 |
+| `LC_Type1` | MCD12Q1 class in the year the scene uses (`landcover_year`) | MCD12Q1 pixel holding each point | exact |
+| `ndvi_min`, `ndvi_max` | 5th / 95th percentile (`np.percentile`, `method="averaged_inverted_cdf"`) of the previous year's masked NDVI at the pixel; the fallback (0.1, that day's NDVI) below 20 values; `ndvi_max` = that day's NDVI for classes 10 and 12 | MYD09GA pixel holding each point, clear days | 1e-4 |
+| `vwc` | Chan et al. Equation 1 from the values above and the stem factor of the point's class, with the clamps of [NDVI and VWC](#ndvi-and-vwc) | Same | 1e-3 kg m-2 |
+| `clay` | OpenLandMap `b0` | Clay pixel holding the center | exact |
+| `elevation` | 3DEP `elevation` | 3DEP pixel holding the center | 0.01 m |
+| `worldcover` | WorldCover `Map` | WorldCover pixel holding the center | exact |
+| `/resampled/era5/temperature_2m_mean`, `/resampled/myd09ga/vwc` | The `/native` value of the pixel under the `target_grid` pixel's center (both are resampled to a finer grid, so `nearest`) | `target_grid` pixel holding the center | equal |
 
 * On a day where the pixel is clear in GEE, the scene must show it clear too
   (`gapfill_flag` 0) with the same NDVI. On a day where GEE masks it, the
   scene must not show it clear (it is gap-filled or NaN).
-* The Starkville reference has rain on every day (07-05 12:00 UTC has
-  `precip_flag` 1) and one clear NDVI day (07-05) at all five points: 89
-  comparisons in all.
-* **Pass:** 0 mismatches.
+* The reference is computed from GEE with plain `getRegion` reads and numpy
+  only. The stem factors and Chan's formula are typed into the script, not
+  read from RADD's config.
+* **Pass:** 0 mismatches, for both references.
 * This check found that RADD's MODIS grid sat about 17 km from the AOI (see
   [Processing rules](#processing-rules), MODIS sinusoidal): the clear-day
   NDVI did not match. The fix is checked offline by
   `test_modis_sinusoidal_matches_gee`.
 * There is no target for time saved per study area; it was dropped.
 
-### VWC agrees with SMAP
+### VWC compared with SMAP
 
 RADD's VWC is compared with SMAP's (see [SMAP VWC](#smap-vwc)) over a whole
-summer, so both SMAP passes have enough days:
+summer, so both SMAP passes have enough days. This check is **report-only**:
+it records how far the two products are apart and has no pass threshold,
+because SMAP's VWC comes from different inputs (see the Starkville result
+below). The known-values check ([Values match GEE](#values-match-gee)) is what
+tests that RADD computes VWC correctly.
 
 **Run:** `python RADD.py Starkville 2023-06-01 2023-08-31`
 
@@ -1275,24 +1499,43 @@ summer, so both SMAP passes have enough days:
   over the SMAP pixels that overlap the AOI (the mean of the two passes when
   both have it). The native window's one-pixel margin is left out of both.
   Skip days where either is NaN.
-* Record the number of days compared (expect at least 20), the mean
-  difference RADD minus SMAP (kg/m²) and the mean of SMAP.
-* **Pass:** the mean difference is within ±30% of SMAP's mean. This tolerance
-  is a starting point, not a published figure: tune it once the first runs
-  show how closely the two agree. RADD uses that year's NDVI while SMAP's
-  inputs differ, so day-to-day differences are expected.
-* A failure is investigated, not ignored: check the NDVI masks, gap fill
-  (`gapfill_flag`, `fallback_flag`) and the land cover class of the AOI.
+* Record the number of days compared (expect at least 20), the mean of each,
+  the mean difference RADD minus SMAP (kg/m²), the share of AOI pixel-days
+  using the NDVI fallback (`fallback_flag`), and the `LC_Type1` classes over
+  the AOI.
+* **Why there is no pass rule:** the two products use the same formula
+  (Chan et al. 2013) but different inputs. SMAP uses a multi-year NDVI
+  climatology and its own land cover map, at 9 km. RADD uses that year's
+  NDVI, the previous year's extremes and MCD12Q1 for the year, at 500 m over
+  the AOI only. The difference can be large where the AOI's land cover is
+  not typical of the SMAP pixel, or where SMAP's land cover differs from
+  MCD12Q1.
+* **Result at Starkville** (run on 2026-12-03, `processing_version` 3): 56
+  days compared. RADD's mean is 3.33 kg/m² and SMAP's is 7.45 kg/m², a mean
+  difference of -4.12 kg/m² (-55%). No pixel-day used the fallback. The AOI is
+  33 urban (class 13) and 3 savanna pixels (classes 8 and 9). SMAP's VWC
+  stays between 7.2 and 7.5 kg/m² all summer. In 2023 MCD12Q1, the SMAP pixel
+  (88.88-88.80° W, 33.44-33.52° N) is 59% woody savanna, 19% urban and 15%
+  savanna, an area-mean stem factor of 4.5 kg/m². Chan's formula cannot
+  reach 7.45 kg/m² from that land cover (the stem term is at most the stem
+  factor and the foliage term at most about 1.6), so SMAP's ancillary land
+  cover or stem factors must differ from MCD12Q1 2023 and Table 1 here.
+* A large change from a previous run's numbers is worth investigating: check
+  the NDVI masks, gap fill (`gapfill_flag`, `fallback_flag`) and the land
+  cover class of the AOI.
 
 ### Re-run is identical
 
 * **Same request:** run the base command again. It exits 0 without
   downloading anything, says the scene already exists, and prints its path.
 * **Rebuild:** delete the scene and run the base command again. Static and
-  annual datasets and the gap masks come from the
+  annual datasets, the NDVI extremes and the gap masks come from the
   [Raw File Cache](#raw-file-cache) and are not downloaded again. Every
   variable and the `config` attribute are identical to the first scene (NaN
-  compared equal). Only `created_utc` differs.
+  compared equal). Only `created_utc` differs. (This holds for the 2023 base
+  run. For a scene with `era5_provisional` days, a rebuild after ECMWF
+  publishes the final ERA5 can differ in those days, which is why they are
+  flagged.)
 * **Overlapping request:**
   `python RADD.py Starkville 2023-07-04 2023-07-09 --optional`. Days 07-04 to
   07-06 are copied from the base scene (run order step 3), not downloaded.

@@ -1,0 +1,266 @@
+# RADD configuration. Keys are described in spec_design.md#configuration-keys
+# and the dataset / band tables in spec_design.md#band-tables.
+
+# Earth Engine Cloud project. Empty = the EE_PROJECT environment variable, or
+# the default project saved by `earthengine authenticate`.
+gee_project = ""
+
+# NISAR L3 soil moisture (SME2) grid: global EASE-Grid 2.0, 200.179 m cells
+# (a fifth of the 1000.895 m EASE-Grid 2.0 "1 km" cell), origin at the grid's
+# northwest corner. Change all four values to match another sensor's grid.
+target_grid = { crs = "EPSG:6933", resolution = 200.17900466991, origin_x = -17367530.45, origin_y = 7314540.83 }
+upsample_method = "nearest"
+
+overpass_hours_utc = [12, 0]
+
+# Rain before each overpass (ERA5): precip_lookback sums the last 3 hours, and
+# precip_flag applies SMAP's precipitation-rate thresholds (mm/h) to the
+# wettest of those hours: 0 below 1, 1 = 1 to 25.4 (uncertain), 2 above 25.4.
+rain_lookback_hours = 3
+precip_flag_mm_per_hour = [1.0, 25.4]
+
+# NDVI_max / NDVI_min for VWC (Chan et al. 2013 use annual extremes): the
+# 5th / 95th percentiles of the previous calendar year's NDVI at each pixel.
+# Fewer than ndvi_min_valid_obs clear days that year -> ndvi_fallback_table.
+# Grasslands (10) and croplands (12) use the current NDVI as NDVI_max.
+ndvi_percentiles = [5, 95]
+ndvi_min_valid_obs = 20
+ndvi_max_current_classes = [10, 12]
+max_gap_fill_days = 8
+min_valid_fraction = 0.5
+min_aoi_coverage = 0.9
+coverage_reference_year = 2020
+# ERA5 reaches GEE about 6 days late, and RADD needs its 00:00 image of the
+# day after the end date: 7 days, plus 1 day of margin.
+availability_lag_days = 8
+max_request_mb = 32
+max_tile_splits = 3
+
+[ndvi_fallback_table]
+ndvi_min = 0.1
+ndvi_max = "current"
+
+# Chan et al. (2013), Table 1. Class 17 (water) is not in the table: 0.
+[stem_factor_table]
+"1" = 15.96
+"2" = 19.15
+"3" = 7.98
+"4" = 12.77
+"5" = 12.77
+"6" = 3.00
+"7" = 1.50
+"8" = 4.00
+"9" = 3.00
+"10" = 1.50
+"11" = 4.00
+"12" = 3.50
+"13" = 6.49
+"14" = 3.25
+"15" = 0.00
+"16" = 0.00
+"17" = 0.00
+
+# ---------------------------------------------------------------- datasets
+
+# Aqua MODIS surface reflectance (NDVI, VWC). Terra's MOD09GA ended on
+# 2026-11-30 (Terra stopped collecting on 2026-12-01); MYD09GA has the same
+# bands and QA bits. VIIRS (NASA/VIIRS/002/VNP09GA) is the likely next switch
+# when Aqua ends, but its bands differ, so the NDVI code would change too.
+[datasets.myd09ga]
+collection = "MODIS/061/MYD09GA"
+step_hours = 24
+
+[datasets.myd09ga.bands.sur_refl_b01]
+aggregation = ["daily"]
+kind = "continuous"
+time_stamp = "start"
+store = false
+
+[datasets.myd09ga.bands.sur_refl_b02]
+aggregation = ["daily"]
+kind = "continuous"
+time_stamp = "start"
+store = false
+
+[datasets.myd09ga.bands.QC_500m]
+aggregation = ["daily"]
+kind = "bitmask"
+time_stamp = "start"
+store = false
+
+[datasets.myd09ga.bands.state_1km]
+aggregation = ["daily"]
+kind = "bitmask"
+time_stamp = "start"
+store = false
+
+[datasets.mcd12q1]
+collection = "MODIS/061/MCD12Q1"
+year_dim = "lc_year"
+year_var = "landcover_year"
+provisional_var = "landcover_provisional"
+
+[datasets.mcd12q1.bands.LC_Type1]
+aggregation = ["annual"]
+kind = "categorical"
+long_name = "IGBP land cover class (MCD12Q1 LC_Type1)"
+
+# The newest ~3 months are preliminary ERA5T, replaced by final ERA5 later:
+# those days are flagged in era5_provisional (spec: ERA5T).
+[datasets.era5]
+collection = "ECMWF/ERA5/HOURLY"
+step_hours = 1
+provisional_days = 90
+
+[datasets.era5.bands.temperature_2m]
+aggregation = ["daily_mean", "daily_min", "daily_max", "overpass"]
+kind = "continuous"
+units = "K"
+long_name = "air temperature at 2 m"
+standard_name = "air_temperature"
+
+[datasets.era5.bands.soil_temperature_level_1]
+aggregation = ["daily_mean", "daily_min", "daily_max", "overpass"]
+kind = "continuous"
+units = "K"
+long_name = "soil temperature, 0-7 cm"
+standard_name = "soil_temperature"
+
+[datasets.era5.bands.total_precipitation]
+aggregation = ["daily_sum"]
+kind = "continuous"
+time_stamp = "end"
+name = "precip"
+units = "m"
+long_name = "total precipitation (water equivalent)"
+standard_name = "lwe_thickness_of_precipitation_amount"
+
+# ECMWF top-layer soil moisture (~31 km): a coarse soil moisture that
+# downscaling retrievals (e.g. NISAR's multiscale fusion) start from.
+[datasets.era5.bands.volumetric_soil_water_layer_1]
+aggregation = ["daily_mean", "overpass"]
+kind = "continuous"
+name = "soil_moisture_l1"
+units = "m3 m-3"
+long_name = "volumetric soil water, 0-7 cm (ERA5)"
+standard_name = "volume_fraction_of_condensed_water_in_soil"
+
+# Seasonal snow (~28 km): WorldCover class 70 is only permanent snow and ice.
+[datasets.era5.bands.snow_depth]
+aggregation = ["daily_mean", "overpass"]
+kind = "continuous"
+units = "m"
+long_name = "snow depth (water equivalent)"
+standard_name = "lwe_thickness_of_surface_snow_amount"
+
+[datasets.smap_l4]
+collection = "NASA/SMAP/SPL4SMGP/008"
+step_hours = 3
+
+# GEE stamps SMAP steps at their :30 centers, so the stamp is the value's time.
+[datasets.smap_l4.bands.sm_surface]
+aggregation = ["daily_mean", "overpass"]
+kind = "continuous"
+units = "m3 m-3"
+long_name = "surface soil moisture, 0-5 cm (SMAP L4)"
+
+[datasets.smap_l4.bands.sm_rootzone]
+aggregation = ["daily_mean", "overpass"]
+kind = "continuous"
+units = "m3 m-3"
+long_name = "root zone soil moisture, 0-100 cm (SMAP L4)"
+
+[datasets.smap_l4.bands.sm_profile]
+aggregation = ["daily_mean", "overpass"]
+kind = "continuous"
+units = "m3 m-3"
+long_name = "profile soil moisture, surface to bedrock (SMAP L4)"
+
+# SMAP enhanced L3 (9 km) vegetation water content, a cross-check for the
+# MODIS VWC. The morning (6 AM) and evening (6 PM) passes each miss parts of
+# the globe on a given day, so each pass is its own dataset: a day is only
+# dropped for the pass that missed the AOI.
+[datasets.smap_vwc_am]
+collection = "NASA/SMAP/SPL3SMP_E/006"
+step_hours = 24
+
+[datasets.smap_vwc_am.bands.vegetation_water_content_am]
+aggregation = ["daily"]
+kind = "continuous"
+time_stamp = "start"
+name = "vwc"
+units = "kg m-2"
+long_name = "SMAP vegetation water content, 6 AM pass"
+
+[datasets.smap_vwc_pm]
+collection = "NASA/SMAP/SPL3SMP_E/006"
+step_hours = 24
+
+[datasets.smap_vwc_pm.bands.vegetation_water_content_pm]
+aggregation = ["daily"]
+kind = "continuous"
+time_stamp = "start"
+name = "vwc"
+units = "kg m-2"
+long_name = "SMAP vegetation water content, 6 PM pass"
+
+# 3DEP 10 m where it covers the whole AOI, otherwise Copernicus GLO-30
+# (global, 30 m; its elevation band is named DEM).
+[datasets.dem]
+collection = "USGS/3DEP/10m_collection"
+fallback_collection = "COPERNICUS/DEM/GLO30_2024_1"
+fallback_bands = { elevation = "DEM" }
+
+[datasets.dem.bands.elevation]
+aggregation = ["static"]
+kind = "continuous"
+units = "m"
+long_name = "elevation above sea level"
+standard_name = "surface_altitude"
+
+[datasets.soil]
+collection = "OpenLandMap/SOL/SOL_CLAY-WFRACTION_USDA-3A1A1A_M/v02"
+
+[datasets.soil.bands.b0]
+aggregation = ["static"]
+kind = "continuous"
+name = "clay"
+units = "%"
+long_name = "clay content (mass fraction), 0 cm"
+
+# ESA WorldCover 2021 (10 m, 11 classes): built-up, permanent water, snow/ice
+# and wetland at a much finer scale than MCD12Q1, for the usual retrieval
+# masks. v100 (2020) is the version NISAR uses; v200 (2021) is newer.
+[datasets.worldcover]
+collection = "ESA/WorldCover/v200"
+
+[datasets.worldcover.bands.Map]
+aggregation = ["static"]
+kind = "categorical"
+name = "worldcover"
+long_name = "ESA WorldCover class (10 tree cover, 20 shrubland, 30 grassland, 40 cropland, 50 built-up, 60 bare/sparse, 70 snow and ice, 80 permanent water, 90 herbaceous wetland, 95 mangroves, 100 moss and lichen)"
+
+[datasets.mod44b]
+collection = "MODIS/061/MOD44B"
+year_dim = "vcf_year"
+year_var = "vcf_year_used"
+provisional_var = "vcf_provisional"
+optional = true
+
+[datasets.mod44b.bands.Percent_Tree_Cover]
+aggregation = ["annual"]
+kind = "continuous"
+units = "%"
+long_name = "tree canopy cover"
+
+[datasets.mod44b.bands.Percent_NonTree_Vegetation]
+aggregation = ["annual"]
+kind = "continuous"
+units = "%"
+long_name = "non-tree vegetation cover"
+
+[datasets.mod44b.bands.Percent_NonVegetated]
+aggregation = ["annual"]
+kind = "continuous"
+units = "%"
+long_name = "non-vegetated cover"
